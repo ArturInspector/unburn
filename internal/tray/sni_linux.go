@@ -121,7 +121,7 @@ func (m *dbusMenu) GetLayout(parentId int32, recursionDepth int32, propertyNames
 		}),
 		dbus.MakeVariant(menuLayout{
 			ID:    98,
-			Props: map[string]dbus.Variant{"label": dbus.MakeVariant("SWAP EXCHANGE ↗")},
+			Props: map[string]dbus.Variant{"label": dbus.MakeVariant("CREDIT EXCHANGE ↗")},
 		}),
 		dbus.MakeVariant(menuLayout{
 			ID:    99,
