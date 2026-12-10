@@ -658,11 +658,11 @@
         <div class="kpi-grid">
           <div class="kpi highlight">
             <div class="kpi-val" id="swEarned">$0.0000</div>
-            <div class="kpi-label">Earned (Receivable)</div>
+            <div class="kpi-label">Gross Earned</div>
           </div>
           <div class="kpi">
-            <div class="kpi-val" id="swSpent">$0.0000</div>
-            <div class="kpi-label">Spent (Payable)</div>
+            <div class="kpi-val" id="swNetted">$0.0000</div>
+            <div class="kpi-label">Netted (0% Fee)</div>
           </div>
           <div class="kpi">
             <div class="kpi-val" id="swNet">$0.0000</div>
@@ -670,7 +670,7 @@
           </div>
           <div class="kpi">
             <div class="kpi-val" id="swVouchers">0</div>
-            <div class="kpi-label">Batch Vouchers</div>
+            <div class="kpi-label">Base L2 Batch</div>
           </div>
         </div>
 
@@ -678,6 +678,15 @@
           <div class="kv-row">
             <span class="k">Node Wallet (Base L2 · EIP-712)</span>
             <span class="mono" id="swAddr">0x...</span>
+          </div>
+          <div class="kv-row">
+            <span class="k">Security / Clearing Mode</span>
+            <div style="display:flex;gap:8px;align-items:center">
+              <select id="swTrustMode" onchange="setTrustMode(this.value)" style="width:auto;padding:5px 9px;font-size:11px">
+                <option value="mutual_credit">MUTUAL CREDIT (FRIENDS / SQUAD)</option>
+                <option value="trustless">TRUSTLESS (BASE L2 FREEBALANCE RPC)</option>
+              </select>
+            </div>
           </div>
           <div class="kv-row">
             <span class="k">OpenAI-Compatible Local Router</span>
@@ -825,9 +834,15 @@
         <label>Local API Key (stored only in ~/.unburn/keys.json)</label>
         <input id="offerKey" type="password" placeholder="sk-... (leave empty for Demo)" />
       </div>
-      <div class="field">
-        <label>Daily Share Cap ($ USD)</label>
-        <input id="offerCap" type="number" value="10" min="1" max="500" />
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="field">
+          <label>Daily Share Cap ($ USD)</label>
+          <input id="offerCap" type="number" value="10" min="1" max="500" />
+        </div>
+        <div class="field">
+          <label>Rate (0.80 = 20% off)</label>
+          <input id="offerRate" type="number" value="0.85" step="0.05" min="0.25" max="2.00" />
+        </div>
       </div>
       <div class="modal-actions">
         <button class="btn" onclick="closeOfferModal()">Cancel</button>
@@ -980,38 +995,46 @@
       if (state.swap) {
         const sw = state.swap;
         $('swEarned').textContent = '$' + Number(sw.earned_usd || 0).toFixed(4);
-        $('swSpent').textContent = '$' + Number(sw.spent_usd || 0).toFixed(4);
+        $('swNetted').textContent = '$' + Number(sw.netted_off_chain_usd || 0).toFixed(4);
         $('swNet').textContent = (sw.net_usd >= 0 ? '+$' : '-$') + Math.abs(Number(sw.net_usd || 0)).toFixed(4);
         $('swVouchers').textContent = sw.unsettled_vouchers_count || 0;
         $('swAddr').textContent = sw.address || '0x...';
         $('swVault').textContent = `UnburnVault (${sw.vault_address}) · Chain ${sw.chain_id}`;
+        if ($('swTrustMode')) $('swTrustMode').value = sw.trust_mode || 'mutual_credit';
 
         $('swOffers').innerHTML = (sw.offers && sw.offers.length) ? sw.offers.map(o => `
           <div class="kv-row">
             <div>
-              <div style="font-weight:700;text-transform:uppercase;font-size:11.5px">${o.provider}</div>
+              <div style="font-weight:700;text-transform:uppercase;font-size:11.5px">${o.provider} <span style="color:var(--accent)">${Number(o.rate_multiplier || 1).toFixed(2)}x</span></div>
               <div class="mono" style="color:var(--muted);font-size:11px">${o.key_hint || 'local'} · cap $${o.daily_cap_usd}/d</div>
             </div>
             <span class="badge ${o.share_enabled ? 'active' : 'underused'}"><span class="dot"></span>${o.share_enabled ? 'SHARING' : 'LOCAL ONLY'}</span>
           </div>
         `).join('') : `<div style="color:var(--muted);font-size:11.5px;text-transform:uppercase">No API providers shared yet.</div>`;
 
-        $('swPeers').innerHTML = (sw.peers && sw.peers.length) ? sw.peers.map(p => `
+        $('swPeers').innerHTML = (sw.peers && sw.peers.length) ? sw.peers.map(p => {
+          const provs = (p.offered_providers || []).map(pr => {
+            const r = p.provider_rates && p.provider_rates[pr] ? Number(p.provider_rates[pr]).toFixed(2) + 'x' : '1.00x';
+            return `${pr}@${r}`;
+          }).join(', ') || 'none';
+          return `
           <div class="kv-row">
             <div>
               <div style="font-weight:700;text-transform:uppercase;font-size:11.5px">${p.name}</div>
-              <div class="mono" style="color:var(--muted);font-size:11px">${p.address.slice(0,10)}… · ${(p.offered_providers || []).join(', ') || 'none'}</div>
+              <div class="mono" style="color:var(--muted);font-size:11px">${p.address.slice(0,10)}… · ${provs}</div>
             </div>
             <button class="btn danger" style="padding:4px 8px;font-size:10px" onclick="removePeer('${p.id}')">Drop</button>
           </div>
-        `).join('') : `<div style="color:var(--muted);font-size:11.5px;text-transform:uppercase">No peers connected.</div>`;
+        `;
+        }).join('') : `<div style="color:var(--muted);font-size:11.5px;text-transform:uppercase">No peers connected.</div>`;
 
         $('swLedger').innerHTML = (sw.ledger && sw.ledger.length) ? sw.ledger.map(l => `
           <div class="kv-row">
             <div>
-              <span class="badge ${l.direction === 'earned' ? 'active' : 'underused'}" style="margin-right:8px"><span class="dot"></span>${l.direction}</span>
+              <span class="badge ${l.direction === 'earned' ? 'active' : 'underused'}" style="margin-right:6px"><span class="dot"></span>${l.direction}</span>
+              <span class="badge" style="margin-right:8px">${l.status || 'finalized'}</span>
               <span style="font-weight:600;font-size:12px">${l.model}</span>
-              ${l.peer_address ? `<span class="mono" style="color:var(--muted);margin-left:8px">${l.peer_address.slice(0,10)}…</span>` : ''}
+              ${l.rate_multiplier ? `<span class="mono" style="color:var(--accent);margin-left:6px">${Number(l.rate_multiplier).toFixed(2)}x</span>` : ''}
             </div>
             <div class="mono">$${Number(l.cost_usd || 0).toFixed(4)}${l.voucher_r ? ` · ${l.voucher_r.slice(0,10)}…` : ''}</div>
           </div>
@@ -1095,11 +1118,21 @@
           provider: $('offerProv').value,
           api_key: $('offerKey').value,
           share_enabled: true,
-          daily_cap_usd: Number($('offerCap').value || 10)
+          daily_cap_usd: Number($('offerCap').value || 10),
+          rate_multiplier: Number($('offerRate').value || 1.0)
         })
       });
       $('offerKey').value = '';
       closeOfferModal();
+      refresh();
+    }
+
+    async function setTrustMode(mode) {
+      await fetch('/api/swap/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ trust_mode: mode })
+      });
       refresh();
     }
 

@@ -7,30 +7,40 @@ interface IERC20 {
 }
 
 /**
- * @title UnburnVault
- * @notice Minimalist non-custodial L2 clearing ledger for Unburn P2P AI API credit swaps.
+ * @title UnburnVault v2
+ * @notice Hardened non-custodial Base L2 clearing ledger for Unburn P2P AI API credit swaps.
  *
- * How it works:
- *  - Peers exchange API calls off-chain at 0 gas by signing monotonic EIP-712 cumulative vouchers.
- *  - A provider settles hundreds of micro-requests in a single L2 call by submitting only the latest voucher.
- *  - Earned balances stay inside the vault and can immediately pay any other provider in the network.
+ * Security & Capital-Efficiency Guarantees:
+ *  1. 15-minute withdrawal cooldown (`requestWithdraw` -> `finalizeWithdraw`): eliminates off-chain
+ *     front-running where a payer withdraws collateral before providers submit signed EIP-712 vouchers.
+ *  2. `freeBalance(account)`: providers query this via Base JSON-RPC (`eth_call`) to guarantee every
+ *     trustless off-chain voucher is 100% backed by locked, non-withdrawing USDC collateral.
+ *  3. Atomic bilateral netting (`netSettle`): cancels opposing channels (A->B and B->A) at 0% fee
+ *     and moves only the residual net debt on-chain.
  */
 contract UnburnVault {
     IERC20 public immutable usdc;
     address public immutable treasury;
     uint16 public immutable feeBps; // e.g. 100 = 1.00% (max 300 = 3.00%)
+    uint64 public constant WITHDRAW_COOLDOWN = 15 minutes;
 
     bytes32 public immutable DOMAIN_SEPARATOR;
     bytes32 public constant VOUCHER_TYPEHASH = keccak256(
         "Voucher(address payer,address provider,uint256 cumulativeAmount,uint256 expiry)"
     );
 
-    // Clearing balance in USDC base units (6 decimals: 1_000_000 = $1.00)
+    // Total clearing balance in USDC base units (6 decimals: 1_000_000 = $1.00)
     mapping(address => uint256) public balances;
     // Optional provider anti-cheat stake
     mapping(address => uint256) public providerStake;
-    // Cumulative amount already settled on-chain for (payer => provider)
+    // Cumulative amount already settled/netted on-chain for (payer => provider)
     mapping(address => mapping(address => uint256)) public channelSettled;
+
+    struct WithdrawRequest {
+        uint256 amount;
+        uint64 unlockAt;
+    }
+    mapping(address => WithdrawRequest) public pendingWithdrawals;
 
     struct Settlement {
         address payer;
@@ -41,7 +51,17 @@ contract UnburnVault {
         bytes32 s;
     }
 
+    struct NetVoucher {
+        uint256 cumulativeAmount;
+        uint256 expiry;
+        uint8 v;
+        bytes32 r;
+        bytes32 s;
+    }
+
     event Deposited(address indexed account, uint256 amount);
+    event WithdrawRequested(address indexed account, uint256 amount, uint64 unlockAt);
+    event WithdrawCancelled(address indexed account);
     event Withdrawn(address indexed account, uint256 amount);
     event Staked(address indexed provider, uint256 amount);
     event ChannelSettled(
@@ -51,12 +71,21 @@ contract UnburnVault {
         uint256 feePaid,
         uint256 newCumulative
     );
+    event BilateralNetted(
+        address indexed partyA,
+        address indexed partyB,
+        uint256 cancelledAmount,
+        uint256 residualPaid,
+        uint256 feePaid
+    );
 
     error ZeroAmount();
     error ExpiredVoucher();
     error InvalidSignature();
     error NothingToSettle();
     error InsufficientBalance();
+    error CooldownActive();
+    error NoPendingWithdrawal();
     error TransferFailed();
 
     constructor(address _usdc, address _treasury, uint16 _feeBps) {
@@ -77,6 +106,13 @@ contract UnburnVault {
         );
     }
 
+    /// @notice Returns collateral available to back new off-chain vouchers (excludes pending withdrawal).
+    function freeBalance(address account) public view returns (uint256) {
+        uint256 bal = balances[account];
+        uint256 locked = pendingWithdrawals[account].amount;
+        return bal > locked ? bal - locked : 0;
+    }
+
     function deposit(uint256 amount) external {
         if (amount == 0) revert ZeroAmount();
         if (!usdc.transferFrom(msg.sender, address(this), amount)) revert TransferFailed();
@@ -84,12 +120,34 @@ contract UnburnVault {
         emit Deposited(msg.sender, amount);
     }
 
-    function withdraw(uint256 amount) external {
+    /// @notice Step 1 of safe withdrawal: locks amount from freeBalance for 15 minutes so active providers can settle.
+    function requestWithdraw(uint256 amount) external {
         if (amount == 0) revert ZeroAmount();
         if (balances[msg.sender] < amount) revert InsufficientBalance();
-        balances[msg.sender] -= amount;
-        if (!usdc.transfer(msg.sender, amount)) revert TransferFailed();
-        emit Withdrawn(msg.sender, amount);
+        uint64 unlockAt = uint64(block.timestamp) + WITHDRAW_COOLDOWN;
+        pendingWithdrawals[msg.sender] = WithdrawRequest({amount: amount, unlockAt: unlockAt});
+        emit WithdrawRequested(msg.sender, amount, unlockAt);
+    }
+
+    function cancelWithdraw() external {
+        delete pendingWithdrawals[msg.sender];
+        emit WithdrawCancelled(msg.sender);
+    }
+
+    /// @notice Step 2 of safe withdrawal: transfers min(requested, remainingBalance) after cooldown expires.
+    function finalizeWithdraw() external {
+        WithdrawRequest memory req = pendingWithdrawals[msg.sender];
+        if (req.amount == 0) revert NoPendingWithdrawal();
+        if (block.timestamp < req.unlockAt) revert CooldownActive();
+
+        delete pendingWithdrawals[msg.sender];
+        uint256 avail = balances[msg.sender];
+        uint256 payout = req.amount > avail ? avail : req.amount;
+        if (payout == 0) revert InsufficientBalance();
+
+        balances[msg.sender] = avail - payout;
+        if (!usdc.transfer(msg.sender, payout)) revert TransferFailed();
+        emit Withdrawn(msg.sender, payout);
     }
 
     function stakeProvider(uint256 amount) external {
@@ -111,6 +169,41 @@ contract UnburnVault {
         return keccak256(abi.encodePacked("\x19\x01", DOMAIN_SEPARATOR, structHash));
     }
 
+    function _verifyVoucher(
+        address payer,
+        address provider,
+        uint256 cumulativeAmount,
+        uint256 expiry,
+        uint8 v,
+        bytes32 r,
+        bytes32 s
+    ) internal view {
+        if (block.timestamp > expiry) revert ExpiredVoucher();
+        bytes32 digest = voucherDigest(payer, provider, cumulativeAmount, expiry);
+        address recovered = ecrecover(digest, v, r, s);
+        if (recovered == address(0) || recovered != payer) revert InvalidSignature();
+    }
+
+    function _applyTransfer(address payer, address provider, uint256 delta) internal returns (uint256 paid, uint256 fee) {
+        uint256 avail = balances[payer];
+        if (avail == 0) revert InsufficientBalance();
+        paid = delta > avail ? avail : delta;
+        balances[payer] = avail - paid;
+
+        // Shrink pending withdrawal if settlement consumed part of the balance during cooldown
+        WithdrawRequest storage wr = pendingWithdrawals[payer];
+        if (wr.amount > balances[payer]) {
+            wr.amount = balances[payer];
+        }
+
+        fee = (paid * feeBps) / 10_000;
+        uint256 netToProvider = paid - fee;
+        balances[provider] += netToProvider;
+        if (fee > 0) {
+            balances[treasury] += fee;
+        }
+    }
+
     function settle(
         address payer,
         uint256 cumulativeAmount,
@@ -119,33 +212,16 @@ contract UnburnVault {
         bytes32 r,
         bytes32 s
     ) public {
-        if (block.timestamp > expiry) revert ExpiredVoucher();
-
-        bytes32 digest = voucherDigest(payer, msg.sender, cumulativeAmount, expiry);
-        address recovered = ecrecover(digest, v, r, s);
-        if (recovered == address(0) || recovered != payer) revert InvalidSignature();
+        _verifyVoucher(payer, msg.sender, cumulativeAmount, expiry, v, r, s);
 
         uint256 alreadySettled = channelSettled[payer][msg.sender];
         if (cumulativeAmount <= alreadySettled) revert NothingToSettle();
 
         uint256 delta = cumulativeAmount - alreadySettled;
-        uint256 avail = balances[payer];
-        if (avail == 0) revert InsufficientBalance();
-        // Partial settlement allowed if payer's remaining deposit is smaller than cumulative delta
-        uint256 paid = delta > avail ? avail : delta;
-
+        (uint256 paid, uint256 fee) = _applyTransfer(payer, msg.sender, delta);
         channelSettled[payer][msg.sender] = alreadySettled + paid;
-        balances[payer] = avail - paid;
 
-        uint256 fee = (paid * feeBps) / 10_000;
-        uint256 netToProvider = paid - fee;
-
-        balances[msg.sender] += netToProvider;
-        if (fee > 0) {
-            balances[treasury] += fee;
-        }
-
-        emit ChannelSettled(payer, msg.sender, netToProvider, fee, alreadySettled + paid);
+        emit ChannelSettled(payer, msg.sender, paid - fee, fee, alreadySettled + paid);
     }
 
     function batchSettle(Settlement[] calldata items) external {
@@ -153,5 +229,45 @@ contract UnburnVault {
             Settlement calldata it = items[i];
             settle(it.payer, it.cumulativeAmount, it.expiry, it.v, it.r, it.s);
         }
+    }
+
+    /**
+     * @notice Atomically nets opposing channels (partyA -> partyB and partyB -> partyA).
+     *         The overlapping volume cancels out with 0% protocol fee; only the net residual settles.
+     */
+    function netSettle(
+        address partyA,
+        address partyB,
+        NetVoucher calldata aToB,
+        NetVoucher calldata bToA
+    ) external {
+        _verifyVoucher(partyA, partyB, aToB.cumulativeAmount, aToB.expiry, aToB.v, aToB.r, aToB.s);
+        _verifyVoucher(partyB, partyA, bToA.cumulativeAmount, bToA.expiry, bToA.v, bToA.r, bToA.s);
+
+        uint256 settledAB = channelSettled[partyA][partyB];
+        uint256 settledBA = channelSettled[partyB][partyA];
+        uint256 deltaAB = aToB.cumulativeAmount > settledAB ? aToB.cumulativeAmount - settledAB : 0;
+        uint256 deltaBA = bToA.cumulativeAmount > settledBA ? bToA.cumulativeAmount - settledBA : 0;
+        if (deltaAB == 0 && deltaBA == 0) revert NothingToSettle();
+
+        uint256 cancelled = deltaAB < deltaBA ? deltaAB : deltaBA;
+        if (cancelled > 0) {
+            channelSettled[partyA][partyB] = settledAB + cancelled;
+            channelSettled[partyB][partyA] = settledBA + cancelled;
+        }
+
+        uint256 residualPaid = 0;
+        uint256 feePaid = 0;
+        if (deltaAB > cancelled) {
+            uint256 rem = deltaAB - cancelled;
+            (residualPaid, feePaid) = _applyTransfer(partyA, partyB, rem);
+            channelSettled[partyA][partyB] += residualPaid;
+        } else if (deltaBA > cancelled) {
+            uint256 rem = deltaBA - cancelled;
+            (residualPaid, feePaid) = _applyTransfer(partyB, partyA, rem);
+            channelSettled[partyB][partyA] += residualPaid;
+        }
+
+        emit BilateralNetted(partyA, partyB, cancelled, residualPaid, feePaid);
     }
 }

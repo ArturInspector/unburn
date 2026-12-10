@@ -35,7 +35,7 @@ func main() {
 		}
 		return
 	case "version", "-v", "--version":
-		fmt.Println("unburn v0.4.0")
+		fmt.Println("unburn v0.5.0")
 		return
 	}
 

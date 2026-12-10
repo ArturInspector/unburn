@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -28,10 +29,11 @@ type ChatRequest struct {
 	Temperature *float64      `json:"temperature,omitempty"`
 }
 
-// ChatUsage reports token consumption returned by upstream LLM APIs.
+// ChatUsage reports exact token consumption returned by upstream LLM APIs.
 type ChatUsage struct {
 	PromptTokens     int64 `json:"prompt_tokens"`
 	CompletionTokens int64 `json:"completion_tokens"`
+	CacheReadTokens  int64 `json:"cache_read_tokens,omitempty"`
 	TotalTokens      int64 `json:"total_tokens"`
 }
 
@@ -71,34 +73,54 @@ func ProviderForModel(model string) string {
 	}
 }
 
-// EstimateRequestMicroUSDC calculates a conservative upfront micro-USDC voucher increment ($1 = 1_000_000).
-func EstimateRequestMicroUSDC(req ChatRequest) uint64 {
+func clampRate(rate float64) float64 {
+	if rate <= 0 {
+		return 1.0
+	}
+	if rate < 0.25 {
+		return 0.25
+	}
+	if rate > 2.0 {
+		return 2.0
+	}
+	return math.Round(rate*100) / 100
+}
+
+// EstimatePreAuthMicroUSDC calculates a conservative Phase-1 Pre-Auth ceiling ($1 = 1_000_000).
+// Honest payers immediately finalize down to ActualCostMicroUSDC in Phase 2.
+func EstimatePreAuthMicroUSDC(req ChatRequest, rateMultiplier float64) uint64 {
+	rate := clampRate(rateMultiplier)
 	var chars int
 	for _, m := range req.Messages {
 		chars += len(m.Content)
 	}
-	inTok := int64(chars/4) + 32
+	inTok := int64(chars/3) + 64
 	outTok := int64(req.MaxTokens)
-	if outTok <= 0 || outTok > 1024 {
-		outTok = 384
+	if outTok <= 0 || outTok > 2048 {
+		outTok = 768
 	}
-	usd := pricing.EstimateCostUSD(req.Model, inTok, outTok, 0, 0)
-	micro := uint64(usd * 1_000_000)
-	if micro < 2_000 { // minimum $0.002 per swap call
-		micro = 2_000
+	usd := pricing.EstimateCostUSD(req.Model, inTok, outTok, 0, 0) * rate
+	micro := uint64(math.Ceil(usd * 1_000_000))
+	if micro < 5_000 { // minimum $0.005 pre-auth ceiling
+		micro = 5_000
 	}
-	if micro > 250_000 { // cap upfront single-call voucher increment at $0.25
+	if micro > 250_000 { // cap single-call pre-auth at $0.25
 		micro = 250_000
 	}
 	return micro
 }
 
-// ActualCostMicroUSDC calculates exact micro-USDC from returned token usage.
-func ActualCostMicroUSDC(model string, usage ChatUsage) uint64 {
-	usd := pricing.EstimateCostUSD(model, usage.PromptTokens, usage.CompletionTokens, 0, 0)
-	micro := uint64(usd * 1_000_000)
-	if micro < 1_000 {
-		micro = 1_000
+// ActualCostMicroUSDC calculates exact metered cost in micro-USDC from returned token usage * provider rate.
+func ActualCostMicroUSDC(model string, usage ChatUsage, rateMultiplier float64) uint64 {
+	rate := clampRate(rateMultiplier)
+	uncachedIn := usage.PromptTokens - usage.CacheReadTokens
+	if uncachedIn < 0 {
+		uncachedIn = 0
+	}
+	usd := pricing.EstimateCostUSD(model, uncachedIn, usage.CompletionTokens, usage.CacheReadTokens, 0) * rate
+	micro := uint64(math.Round(usd * 1_000_000))
+	if micro < 100 { // minimum $0.0001 precision floor
+		micro = 100
 	}
 	return micro
 }
@@ -113,7 +135,7 @@ func executeUpstream(ctx context.Context, provider, apiKey string, req ChatReque
 				break
 			}
 		}
-		reply := fmt.Sprintf("[UNBURN P2P DEMO · %s] Executed via peer node. Prompt received: %q", req.Model, lastUser)
+		reply := fmt.Sprintf("[UNBURN P2P · %s] Executed via peer node. Prompt: %q", req.Model, lastUser)
 		inTok := int64(len(lastUser)/4 + 24)
 		outTok := int64(len(reply)/4 + 16)
 		return ChatResponse{
@@ -176,11 +198,42 @@ func callOpenAICompat(ctx context.Context, endpoint, apiKey string, req ChatRequ
 	if resp.StatusCode >= 300 {
 		return ChatResponse{}, fmt.Errorf("upstream %d: %s", resp.StatusCode, strings.TrimSpace(string(raw)))
 	}
-	var out ChatResponse
-	if err := json.Unmarshal(raw, &out); err != nil {
+
+	var parsed struct {
+		ID      string       `json:"id"`
+		Object  string       `json:"object"`
+		Created int64        `json:"created"`
+		Model   string       `json:"model"`
+		Choices []ChatChoice `json:"choices"`
+		Usage   struct {
+			PromptTokens        int64 `json:"prompt_tokens"`
+			CompletionTokens    int64 `json:"completion_tokens"`
+			TotalTokens         int64 `json:"total_tokens"`
+			PromptTokensDetails *struct {
+				CachedTokens int64 `json:"cached_tokens"`
+			} `json:"prompt_tokens_details"`
+		} `json:"usage"`
+	}
+	if err := json.Unmarshal(raw, &parsed); err != nil {
 		return ChatResponse{}, err
 	}
-	return out, nil
+	var cached int64
+	if parsed.Usage.PromptTokensDetails != nil {
+		cached = parsed.Usage.PromptTokensDetails.CachedTokens
+	}
+	return ChatResponse{
+		ID:      parsed.ID,
+		Object:  parsed.Object,
+		Created: parsed.Created,
+		Model:   parsed.Model,
+		Choices: parsed.Choices,
+		Usage: ChatUsage{
+			PromptTokens:     parsed.Usage.PromptTokens,
+			CompletionTokens: parsed.Usage.CompletionTokens,
+			CacheReadTokens:  cached,
+			TotalTokens:      parsed.Usage.TotalTokens,
+		},
+	}, nil
 }
 
 func callAnthropic(ctx context.Context, apiKey string, req ChatRequest) (ChatResponse, error) {
@@ -242,8 +295,9 @@ func callAnthropic(ctx context.Context, apiKey string, req ChatRequest) (ChatRes
 			Text string `json:"text"`
 		} `json:"content"`
 		Usage struct {
-			InputTokens  int64 `json:"input_tokens"`
-			OutputTokens int64 `json:"output_tokens"`
+			InputTokens          int64 `json:"input_tokens"`
+			OutputTokens         int64 `json:"output_tokens"`
+			CacheReadInputTokens int64 `json:"cache_read_input_tokens"`
 		} `json:"usage"`
 	}
 	if err := json.Unmarshal(raw, &ant); err != nil {
@@ -255,6 +309,7 @@ func callAnthropic(ctx context.Context, apiKey string, req ChatRequest) (ChatRes
 			text.WriteString(c.Text)
 		}
 	}
+	totalIn := ant.Usage.InputTokens + ant.Usage.CacheReadInputTokens
 	return ChatResponse{
 		ID:      ant.ID,
 		Object:  "chat.completion",
@@ -266,9 +321,10 @@ func callAnthropic(ctx context.Context, apiKey string, req ChatRequest) (ChatRes
 			FinishReason: "stop",
 		}},
 		Usage: ChatUsage{
-			PromptTokens:     ant.Usage.InputTokens,
+			PromptTokens:     totalIn,
 			CompletionTokens: ant.Usage.OutputTokens,
-			TotalTokens:      ant.Usage.InputTokens + ant.Usage.OutputTokens,
+			CacheReadTokens:  ant.Usage.CacheReadInputTokens,
+			TotalTokens:      totalIn + ant.Usage.OutputTokens,
 		},
 	}, nil
 }

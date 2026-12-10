@@ -52,8 +52,9 @@ func New(st *store.Store, scanOpts scanner.Options) *Server {
 		Swap:     sw,
 		ScanOpts: scanOpts,
 		clients:  make(map[chan []byte]struct{}),
+		lastScan: scanner.Result{BySource: map[string]scanner.SourceSummary{}},
 	}
-	srv.lastScan = scanner.ScanLocalLogs(scanOpts)
+	// Fast (<1ms) stat-based disk discovery at boot; full JSONL log scan runs asynchronously in StartScheduler
 	srv.RunLocalDiscovery()
 	return srv
 }
@@ -94,9 +95,20 @@ func (s *Server) broadcastOverview() {
 	}
 }
 
-// StartScheduler runs a 15s background loop for live log rescanning, SSE push, and Auto-Burn triggers.
+// StartScheduler runs an immediate async log scan + a 15s background loop for live SSE push and Auto-Burn triggers.
 func (s *Server) StartScheduler(stop <-chan struct{}) {
 	go func() {
+		runOnce := func() {
+			res := scanner.ScanLocalLogs(s.ScanOpts)
+			s.mu.Lock()
+			s.lastScan = res
+			s.mu.Unlock()
+			s.RunLocalDiscovery()
+			s.Store.CheckAutoBurnTriggers(res, time.Now())
+			s.broadcastOverview()
+		}
+		runOnce()
+
 		ticker := time.NewTicker(15 * time.Second)
 		defer ticker.Stop()
 		for {
@@ -104,12 +116,7 @@ func (s *Server) StartScheduler(stop <-chan struct{}) {
 			case <-stop:
 				return
 			case <-ticker.C:
-				res := scanner.ScanLocalLogs(s.ScanOpts)
-				s.mu.Lock()
-				s.lastScan = res
-				s.mu.Unlock()
-				s.Store.CheckAutoBurnTriggers(res, time.Now())
-				s.broadcastOverview()
+				runOnce()
 			}
 		}
 	}()
@@ -131,7 +138,7 @@ func (s *Server) Overview() OverviewPayload {
 	}
 
 	return OverviewPayload{
-		Version:             "0.4.0",
+		Version:             "0.5.0",
 		Platform:            runtime.GOOS + "/" + runtime.GOARCH,
 		Scan:                scan,
 		Subscriptions:       eval.Subscriptions,
@@ -475,6 +482,25 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	})
 
+	mux.HandleFunc("/api/swap/config", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || s.Swap == nil {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+			return
+		}
+		var in swap.UpdateConfigInput
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
+			return
+		}
+		ov, err := s.Swap.UpdateConfig(in)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		s.broadcastOverview()
+		writeJSON(w, http.StatusOK, ov)
+	})
+
 	mux.HandleFunc("/api/swap/execute", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || s.Swap == nil {
 			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
@@ -494,19 +520,31 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, http.StatusOK, resp)
 	})
 
+	mux.HandleFunc("/api/swap/finalize", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || s.Swap == nil {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+			return
+		}
+		var in swap.PeerFinalizeRequest
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
+			return
+		}
+		resp, err := s.Swap.FinalizeAsProvider(in)
+		if err != nil {
+			writeJSON(w, http.StatusPaymentRequired, map[string]string{"error": err.Error()})
+			return
+		}
+		s.broadcastOverview()
+		writeJSON(w, http.StatusOK, resp)
+	})
+
 	mux.HandleFunc("/api/swap/settlement", func(w http.ResponseWriter, r *http.Request) {
 		if s.Swap == nil {
 			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "swap engine unavailable"})
 			return
 		}
-		items := s.Swap.ExportBatchSettlement()
-		writeJSON(w, http.StatusOK, map[string]any{
-			"contract": "UnburnVault",
-			"chain_id": s.Swap.Info().ChainID,
-			"vault":    s.Swap.Info().VaultAddress,
-			"provider": s.Swap.Address(),
-			"items":    items,
-		})
+		writeJSON(w, http.StatusOK, s.Swap.ExportSettlement())
 	})
 
 	// OpenAI-compatible local router: point Cursor / Cline / Aider / curl at http://127.0.0.1:4242/v1/chat/completions
