@@ -10,6 +10,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/ArturInspector/unburn/internal/discover"
+	"github.com/ArturInspector/unburn/internal/installer"
 	"github.com/ArturInspector/unburn/internal/scanner"
 	"github.com/ArturInspector/unburn/internal/server"
 	"github.com/ArturInspector/unburn/internal/store"
@@ -19,6 +21,22 @@ func main() {
 	cmd := "start"
 	if len(os.Args) > 1 && os.Args[1][0] != '-' {
 		cmd = os.Args[1]
+	}
+
+	switch cmd {
+	case "install", "install-tray":
+		if err := installer.Install(); err != nil {
+			log.Fatalf("install failed: %v", err)
+		}
+		return
+	case "uninstall":
+		if err := installer.Uninstall(); err != nil {
+			log.Fatalf("uninstall failed: %v", err)
+		}
+		return
+	case "version", "-v", "--version":
+		fmt.Println("unburn v0.3.0")
+		return
 	}
 
 	st, err := store.Open("")
@@ -31,15 +49,21 @@ func main() {
 		runAudit(st)
 	case "start", "serve":
 		runServer(st)
-	case "version", "-v", "--version":
-		fmt.Println("unburn v0.2.0")
 	default:
-		fmt.Println("Usage: unburn [start|audit|version] [--no-open]")
+		fmt.Println("Usage: unburn [start|audit|install|uninstall|version] [--no-open]")
 	}
 }
 
 func runAudit(st *store.Store) {
 	scan := scanner.ScanLocalLogs(scanner.Options{})
+	for _, d := range discover.LocalDisk("", scan) {
+		_, _, _ = st.UpsertDiscovered(store.DiscoverInput{
+			PresetID:        d.PresetID,
+			Provider:        d.Provider,
+			DetectedPlan:    d.DetectedPlan,
+			DetectionSource: "disk",
+		})
+	}
 	eval := st.Evaluate(scan, time.Now())
 
 	fmt.Println("\n🔥 UNBURN — Local AI Subscription Audit (Windows / macOS / Linux)")

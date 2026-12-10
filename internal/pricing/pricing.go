@@ -158,6 +158,16 @@ var Presets = []Preset{
 		MonthlyUSD: 10, Domains: []string{"suno.com"}, ManageURL: "https://suno.com/account",
 		EstimatedWindowBudgetUSD: 10, MonthlyCredits: 2500,
 	},
+	{
+		ID: "windsurf-pro", Name: "Windsurf Pro ($15)", Provider: "windsurf", Category: "coding",
+		MonthlyUSD: 15, Domains: []string{"windsurf.com", "codeium.com"}, ManageURL: "https://windsurf.com/subscription",
+		EstimatedWindowBudgetUSD: 15, MonthlyCredits: 500,
+	},
+	{
+		ID: "github-copilot", Name: "GitHub Copilot ($10)", Provider: "copilot", Category: "coding",
+		MonthlyUSD: 10, Domains: []string{"github.com"}, ManageURL: "https://github.com/settings/copilot",
+		EstimatedWindowBudgetUSD: 10,
+	},
 }
 
 // FindPreset looks up a preset by ID.
@@ -168,4 +178,55 @@ func FindPreset(id string) (Preset, bool) {
 		}
 	}
 	return Preset{}, false
+}
+
+// MatchPresetByDomainAndPlan picks the best matching preset for a discovered web domain + optional plan badge text.
+func MatchPresetByDomainAndPlan(domain, planLabel string) (Preset, bool) {
+	dom := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(domain), "www."))
+	plan := strings.ToLower(strings.TrimSpace(planLabel))
+	if dom == "" {
+		return Preset{}, false
+	}
+
+	var candidates []Preset
+	for _, p := range Presets {
+		for _, pd := range p.Domains {
+			pdLow := strings.ToLower(pd)
+			if dom == pdLow || strings.HasSuffix(dom, "."+pdLow) {
+				candidates = append(candidates, p)
+				break
+			}
+		}
+	}
+	if len(candidates) == 0 {
+		return Preset{}, false
+	}
+	if len(candidates) == 1 || plan == "" {
+		return candidates[0], true
+	}
+
+	// Pick best tier match based on detected plan text (e.g. "max", "pro", "plus", "ultra", "$200", "$100")
+	for _, p := range candidates {
+		nameLow := strings.ToLower(p.Name)
+		idLow := strings.ToLower(p.ID)
+		if strings.Contains(plan, "200") && strings.Contains(idLow, "200") {
+			return p, true
+		}
+		if strings.Contains(plan, "100") && strings.Contains(idLow, "100") {
+			return p, true
+		}
+		if strings.Contains(plan, "max") && strings.Contains(idLow, "max") {
+			return p, true
+		}
+		if strings.Contains(plan, "pro") && strings.Contains(idLow, "pro") {
+			return p, true
+		}
+		if strings.Contains(plan, "plus") && strings.Contains(idLow, "plus") {
+			return p, true
+		}
+		if strings.Contains(nameLow, plan) {
+			return p, true
+		}
+	}
+	return candidates[0], true
 }

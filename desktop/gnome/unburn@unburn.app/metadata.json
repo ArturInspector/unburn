@@ -1,0 +1,8 @@
+{
+  "uuid": "unburn@unburn.app",
+  "name": "Unburn",
+  "description": "Minimalist AI subscription & expiring-limit popover in the GNOME Top Bar.",
+  "url": "https://github.com/ArturInspector/unburn",
+  "version": 1,
+  "shell-version": ["45", "46", "47", "48", "49", "50"]
+}

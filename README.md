@@ -1,75 +1,65 @@
-# 🔥 UNBURN — AI Subscription & Expiring Limit Optimizer
+# Unburn
 
-**Stop burning 70% of your paid AI subscriptions.**
-Cross-platform **Go binary (Windows, macOS, Linux)** + **Chrome / Edge / Brave Manifest V3 Extension** that connects in **2 minutes** with **zero cloud tracking** and **zero password/cookie custody**.
+**Zero-config local AI subscription & expiring-limit monitor for macOS, Windows, and Linux.**
 
-Works with **Higgsfield, Runway, Kling, Midjourney, ElevenLabs, Claude (Web & Claude Code), ChatGPT (Web & Codex), Cursor, Perplexity, and Suno**.
+Unburn lives in your OS top bar (macOS Menu Bar, Linux GNOME Top Bar, Windows System Tray), automatically discovers your local AI tools and web subscriptions, tracks real utilization vs. waste, and warns before unused credits burn.
 
----
-
-## Why Unburn?
-
-1. **Subscription vs API Audit (Dollar Reality Check):**
-   Scans your local CLI logs (`~/.claude/projects`, `~/.codex/sessions`) and browser studio activity to show real API-equivalent value extracted vs what you pay (*"Paid $200 for Claude Max, extracted $42 → downgrade to $20 Pro and save $158/mo"*).
-2. **Works with Higgsfield & Web AI Studios (Manifest V3 Extension):**
-   Reads visible remaining credit badges directly when you visit `higgsfield.ai`, `app.runwayml.com`, `app.klingai.com`, `midjourney.com`, `elevenlabs.io`, `claude.ai`, `chatgpt.com`, or `cursor.com` — **zero cookies read, zero credentials touched, 100% local**.
-3. **Pre-Renewal Alerts (3 Days Before Charge):**
-   Fires a native browser notification + dashboard warning before an idle or underused $20–$200 subscription auto-renews, with 1-click links to billing/pause pages.
-4. **Auto-Burn Queue (Never Waste Expiring Quotas):**
-   Queue your own local backlog tasks (tests, docs, refactoring, scripts). Before your 5-hour or weekly rolling quota resets, Unburn automatically executes your tasks locally on your own machine so 0% of your paid limit evaporates.
+100% local. Zero cloud telemetry. Zero credential or cookie custody.
 
 ---
 
-## Quick Start (2 Minutes — Windows, macOS, Linux)
+## Core Features
 
-### 1. Install the Chrome / Edge / Brave Extension (30 seconds — works standalone!)
-1. Open `chrome://extensions` (or `brave://extensions` / `edge://extensions`).
-2. Turn **Developer mode** ON.
-3. Click **Load unpacked** → select the [`extension/`](./extension) folder.
-4. Open `higgsfield.ai`, `claude.ai`, `chatgpt.com`, `runwayml.com`, or `klingai.com` — Unburn tracks active time and visible credit balances automatically.
+1. **Native OS Top Bar / Menu Bar / System Tray Popovers**
+   - **macOS (`desktop/macos/`)**: Native SwiftUI `MenuBarExtra` (`Unburn.app`, `LSUIElement=true`, no Dock icon, bundles local Go daemon).
+   - **Linux GNOME (`desktop/gnome/`)**: Native GNOME Shell 45–50+ Top Bar popover embedded directly into the `unburn` binary (`unburn install`).
+   - **Windows (`desktop/windows/`)**: Native `.NET 8 WPF` System Tray flyout (`UnburnTray.exe`) positioned cleanly above the taskbar.
+2. **Zero-Config Local Auto-Discovery**
+   - **Disk scan (`internal/discover/`)**: Automatically detects installed AI tools (`Claude Code`, `Codex CLI`, `Gemini CLI`, `Cursor`, `Windsurf`, `GitHub Copilot`) via read-only path checks and local JSONL usage logs.
+   - **Browser passive discovery (`extension/`)**: Read-only Chrome / Edge / Brave Manifest V3 adapter detects logged-in plans, live remaining credits, and renewal dates on `Higgsfield`, `Runway`, `Kling`, `Midjourney`, `ElevenLabs`, `Suno`, `Claude`, `ChatGPT`, `Cursor`, `Windsurf`, and `Perplexity` as you browse—plus 1-click local `Sync`.
+3. **Exact Local CLI Audit & Auto-Burn Queue**
+   - Deduplicates Claude Code JSONL (`message.id:requestId`), tracks discrete 5-hour rolling windows, Codex CLI `total_token_usage` deltas, and Gemini CLI sessions.
+   - Executes user-configured local Auto-Burn commands before rolling limits reset.
 
-### 2. Run the Cross-Platform Go Daemon (optional, unlocks CLI Audit + Auto-Burn Queue)
+---
+
+## Quick Start
+
+### Linux (GNOME Top Bar + systemd daemon)
 ```bash
-# Instant terminal Subscription vs API audit:
-go run ./cmd/unburn audit
-
-# Start local dashboard (http://127.0.0.1:4242) + extension bridge:
-go run ./cmd/unburn start
+go build -o unburn ./cmd/unburn
+./unburn install
 ```
+Installs `~/.local/bin/unburn`, enables the background `systemd --user` daemon on `127.0.0.1:4242`, and installs the native GNOME Shell Top Bar extension to `~/.local/share/gnome-shell/extensions/unburn@unburn.app/`.
 
-Or compile a single standalone native binary (~7 MB, zero runtime dependencies):
+### macOS (Native SwiftUI Menu Bar)
 ```bash
-# Linux / macOS
-go build -o unburn ./cmd/unburn && ./unburn start
-
-# Windows
-GOOS=windows GOARCH=amd64 go build -o unburn.exe ./cmd/unburn
+go build -o dist/unburn-darwin-arm64 ./cmd/unburn
+./desktop/macos/build-app.sh dist/Unburn.app
+open dist/Unburn.app
 ```
+
+### Windows (Native WPF System Tray)
+```powershell
+go build -o dist/unburn.exe ./cmd/unburn
+dotnet publish desktop/windows/UnburnTray.csproj -c Release -r win-x64 -o dist/win
+.\dist\win\UnburnTray.exe
+```
+
+### Chrome / Edge / Brave Extension
+1. Open `chrome://extensions` → enable **Developer mode**
+2. Click **Load unpacked** → select the `extension/` folder
+3. Browse your AI tools normally — subscriptions and credits auto-sync locally to `127.0.0.1:4242`.
 
 ---
 
-## Architecture
-
-```text
-extension/                   Chrome/Edge/Brave Manifest V3 (standalone + local sync)
-  ├── manifest.json          Minimal host permissions (AI sites + 127.0.0.1:4242)
-  ├── content.js             Read-only visible credit counter detector (Higgsfield, Runway, Kling...)
-  ├── background.js          Active time tracker + pre-renewal notifications + daemon sync
-  └── popup.html / popup.js  Instant audit, add subscriptions, copy X/Reddit burn receipt
-
-cmd/unburn/                  Single cross-platform Go CLI & local daemon
-internal/
-  ├── pricing/               Model token rates & AI subscription catalog
-  ├── scanner/               Local JSONL log scanner (Claude Code, Codex CLI, 5h/7d windows)
-  ├── store/                 ~/.unburn/state.json persistence, verdicts, Auto-Burn scheduler
-  ├── server/                Local HTTP API (127.0.0.1:4242)
-  └── ui/                    Embedded dark dashboard (go:embed)
+## CLI Commands
+```bash
+unburn install     # Install autostart daemon + native OS top-bar integration
+unburn uninstall   # Remove autostart & top-bar integration
+unburn audit       # Print terminal audit of auto-discovered AI subscriptions
+unburn start       # Run local daemon + minimal web UI on 127.0.0.1:4242
 ```
-
-## Roadmap
-- [x] **v0.1:** Cross-platform Go CLI/daemon (Win/Mac/Linux) + Manifest V3 extension + Higgsfield/Web AI credit adapters + Auto-Burn Queue
-- [ ] **v0.2:** Native OS menu-bar/tray app (Wails v3) + automatic CSV/Gmail receipt import
-- [ ] **v0.3:** Opt-in P2P API credit exchange directly inside the extension
 
 ## License
 MIT

@@ -108,6 +108,15 @@ $("cancelAddBtn").addEventListener("click", () => {
   $("mainView").classList.remove("hidden");
 });
 $("openDashBtn").addEventListener("click", () => chrome.tabs.create({ url: LOCAL_API }));
+$("syncBtn").addEventListener("click", async () => {
+  const btn = $("syncBtn");
+  btn.style.opacity = "0.4";
+  fetch(`${LOCAL_API}/api/discover/rescan`, { method: "POST" }).catch(() => {});
+  chrome.runtime.sendMessage({ type: "UNBURN_SYNC_ALL" }, () => {
+    btn.style.opacity = "1";
+    render();
+  });
+});
 
 $("saveSubBtn").addEventListener("click", async () => {
   const [domain, name, price, credits, manageUrl] = $("presetSel").value.split("|");

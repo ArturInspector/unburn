@@ -1,0 +1,140 @@
+.unburn-panel-box {
+  spacing: 6px;
+  padding: 0 4px;
+}
+
+.unburn-panel-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background-color: #52525b;
+}
+
+.unburn-panel-dot-on {
+  background-color: #4ade80;
+}
+
+.unburn-panel-dot-warn {
+  background-color: #f87171;
+}
+
+.unburn-panel-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #f4f4f5;
+}
+
+.unburn-popover {
+  min-width: 286px;
+  padding: 12px 14px;
+  spacing: 10px;
+}
+
+.unburn-header {
+  spacing: 8px;
+}
+
+.unburn-brand {
+  font-size: 14px;
+  font-weight: 700;
+  color: #f4f4f5;
+}
+
+.unburn-hero {
+  background-color: #131317;
+  border: 1px solid #232329;
+  border-radius: 10px;
+  padding: 12px 14px;
+  spacing: 5px;
+}
+
+.unburn-hero-val {
+  font-size: 24px;
+  font-weight: 700;
+  color: #f4f4f5;
+}
+
+.unburn-hero-sub {
+  font-size: 12px;
+  color: #8a8a93;
+}
+
+.unburn-hero-bad {
+  font-size: 12px;
+  font-weight: 600;
+  color: #f87171;
+}
+
+.unburn-sub-card {
+  background-color: #131317;
+  border: 1px solid #232329;
+  border-radius: 9px;
+  padding: 9px 11px;
+  spacing: 7px;
+}
+
+.unburn-sub-top {
+  spacing: 8px;
+}
+
+.unburn-sub-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #f4f4f5;
+}
+
+.unburn-sub-meta {
+  font-size: 11.5px;
+  color: #8a8a93;
+}
+
+.unburn-sub-pct-good {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #4ade80;
+}
+
+.unburn-sub-pct-bad {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #f87171;
+}
+
+.unburn-track {
+  height: 4px;
+  border-radius: 99px;
+  background-color: #23232a;
+}
+
+.unburn-fill {
+  height: 4px;
+  border-radius: 99px;
+  background-color: #52525b;
+}
+
+.unburn-fill-good {
+  background-color: #4ade80;
+}
+
+.unburn-fill-bad {
+  background-color: #e05252;
+}
+
+.unburn-btn {
+  background-color: #131317;
+  border: 1px solid #232329;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #f4f4f5;
+}
+
+.unburn-btn:hover {
+  background-color: #1c1c22;
+}
+
+.unburn-muted {
+  font-size: 12px;
+  color: #8a8a93;
+}

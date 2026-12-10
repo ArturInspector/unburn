@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/ArturInspector/unburn/internal/discover"
 	"github.com/ArturInspector/unburn/internal/pricing"
 	"github.com/ArturInspector/unburn/internal/scanner"
 	"github.com/ArturInspector/unburn/internal/store"
@@ -48,7 +49,29 @@ func New(st *store.Store, scanOpts scanner.Options) *Server {
 		clients:  make(map[chan []byte]struct{}),
 	}
 	srv.lastScan = scanner.ScanLocalLogs(scanOpts)
+	srv.RunLocalDiscovery()
 	return srv
+}
+
+// RunLocalDiscovery scans standard local tool paths (read-only) and auto-registers installed AI subscriptions.
+func (s *Server) RunLocalDiscovery() int {
+	s.mu.RLock()
+	scan := s.lastScan
+	s.mu.RUnlock()
+
+	detected := discover.LocalDisk(s.ScanOpts.HomeDir, scan)
+	added := 0
+	for _, d := range detected {
+		if _, created, err := s.Store.UpsertDiscovered(store.DiscoverInput{
+			PresetID:        d.PresetID,
+			Provider:        d.Provider,
+			DetectedPlan:    d.DetectedPlan,
+			DetectionSource: "disk",
+		}); err == nil && created {
+			added++
+		}
+	}
+	return added
 }
 
 func (s *Server) broadcastOverview() {
@@ -97,7 +120,7 @@ func (s *Server) Overview() OverviewPayload {
 	connected := st.ExtensionLastPingAt > 0 && time.Since(time.Unix(st.ExtensionLastPingAt, 0)) < 30*time.Minute
 
 	return OverviewPayload{
-		Version:             "0.2.0",
+		Version:             "0.3.0",
 		Platform:            runtime.GOOS + "/" + runtime.GOARCH,
 		Scan:                scan,
 		Subscriptions:       eval.Subscriptions,
@@ -184,8 +207,63 @@ func (s *Server) Handler() http.Handler {
 		s.mu.Lock()
 		s.lastScan = res
 		s.mu.Unlock()
+		s.RunLocalDiscovery()
 		s.broadcastOverview()
 		writeJSON(w, http.StatusOK, s.Overview())
+	})
+
+	// Zero-config discovery endpoint for browser extension / local AI billing parser
+	mux.HandleFunc("/api/discover", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+			return
+		}
+		var body struct {
+			store.DiscoverInput
+			BillingSnippet string `json:"billing_snippet,omitempty"`
+			UseLocalAI     bool   `json:"use_local_ai,omitempty"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
+			return
+		}
+		if strings.TrimSpace(body.BillingSnippet) != "" {
+			parsed := discover.ParseBillingSnippet(body.Domain, body.BillingSnippet, body.UseLocalAI)
+			if body.DetectedPlan == "" && parsed.PlanName != "" {
+				body.DetectedPlan = parsed.PlanName
+			}
+			if body.MonthlyUSD <= 0 && parsed.MonthlyUSD > 0 {
+				body.MonthlyUSD = parsed.MonthlyUSD
+			}
+			if body.MonthlyCredits <= 0 && parsed.MonthlyCredits > 0 {
+				body.MonthlyCredits = parsed.MonthlyCredits
+			}
+			if body.RenewalDay == 0 && parsed.RenewalDay > 0 {
+				body.RenewalDay = parsed.RenewalDay
+			}
+		}
+		if body.DetectionSource == "" {
+			body.DetectionSource = "browser"
+		}
+		sub, created, err := s.Store.UpsertDiscovered(body.DiscoverInput)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		if created || sub.ID != "" {
+			s.broadcastOverview()
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "created": created, "subscription": sub})
+	})
+
+	mux.HandleFunc("/api/discover/rescan", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+			return
+		}
+		added := s.RunLocalDiscovery()
+		s.broadcastOverview()
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "added": added, "overview": s.Overview()})
 	})
 
 	mux.HandleFunc("/api/subscriptions", func(w http.ResponseWriter, r *http.Request) {

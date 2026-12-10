@@ -1,4 +1,4 @@
-name: Release Binaries & Extension
+name: Release Native Apps, Binaries & Extension
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  build-go-and-extension:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,10 +18,10 @@ jobs:
         with:
           go-version: "1.23"
 
-      - name: Run tests
+      - name: Run unit tests
         run: go test ./...
 
-      - name: Cross-compile Windows, macOS, and Linux binaries
+      - name: Cross-compile Go daemon (Linux / macOS / Windows)
         run: |
           mkdir -p dist
           CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-s -w" -o dist/unburn-windows-amd64.exe ./cmd/unburn
@@ -31,8 +31,69 @@ jobs:
           CGO_ENABLED=0 GOOS=linux   GOARCH=arm64 go build -ldflags="-s -w" -o dist/unburn-linux-arm64 ./cmd/unburn
           (cd extension && zip -r ../dist/unburn-chrome-extension.zip .)
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: go-dist
+          path: dist/*
+
+  build-macos-native:
+    needs: build-go-and-extension
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: go-dist
+          path: dist
+
+      - name: Build native SwiftUI MenuBarExtra (Unburn.app)
+        run: |
+          chmod +x desktop/macos/build-app.sh
+          ./desktop/macos/build-app.sh dist/Unburn.app
+          (cd dist && zip -r Unburn-macOS-arm64.app.zip Unburn.app)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-app
+          path: dist/Unburn-macOS-arm64.app.zip
+
+  build-windows-native:
+    needs: build-go-and-extension
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: go-dist
+          path: dist
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Build native WPF System Tray popover (UnburnTray.exe)
+        shell: pwsh
+        run: |
+          dotnet publish desktop/windows/UnburnTray.csproj -c Release -r win-x64 --no-self-contained -o dist/win-bundle
+          Copy-Item dist/unburn-windows-amd64.exe dist/win-bundle/unburn.exe
+          Compress-Archive -Path dist/win-bundle/* -DestinationPath dist/Unburn-Windows-x64.zip -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-app
+          path: dist/Unburn-Windows-x64.zip
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-go-and-extension, build-macos-native, build-windows-native]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-files
+          merge-multiple: true
+
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*
+          files: release-files/*

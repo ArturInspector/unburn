@@ -35,6 +35,9 @@ type Subscription struct {
 	ManageURL                string   `json:"manage_url"`
 	EstimatedWindowBudgetUSD float64  `json:"estimated_window_budget_usd"`
 	MonthlyCredits           float64  `json:"monthly_credits,omitempty"`
+	AutoDetected             bool     `json:"auto_detected,omitempty"`
+	DetectionSource          string   `json:"detection_source,omitempty"` // disk | browser | manual
+	DetectedPlan             string   `json:"detected_plan,omitempty"`
 	CreatedAtUnix            int64    `json:"created_at_unix"`
 }
 
@@ -73,6 +76,7 @@ type State struct {
 	Subscriptions       []Subscription          `json:"subscriptions"`
 	WebActivity         map[string]WebTelemetry `json:"web_activity"`
 	Queue               []QueueTask             `json:"queue"`
+	DismissedProviders  []string                `json:"dismissed_providers,omitempty"`
 	ExtensionLastPingAt int64                   `json:"extension_last_ping_at,omitempty"`
 }
 
@@ -162,32 +166,11 @@ func (s *Store) loadOrInit() error {
 		}
 	}
 
-	now := time.Now()
-	soonDay := now.Day() + 2
-	if soonDay > 28 {
-		soonDay = 28
-	}
-
 	s.state = State{
-		Version: 1,
-		Subscriptions: []Subscription{
-			{
-				ID: "sub_higgsfield_default", PresetID: "higgsfield-plus",
-				Name: "Higgsfield Plus ($59)", Provider: "higgsfield", Category: "video",
-				MonthlyUSD: 59, RenewalDay: soonDay, Domains: []string{"higgsfield.ai"},
-				ManageURL: "https://higgsfield.ai/pricing", EstimatedWindowBudgetUSD: 59,
-				MonthlyCredits: 600, CreatedAtUnix: now.Unix(),
-			},
-			{
-				ID: "sub_claude_default", PresetID: "claude-max-200",
-				Name: "Claude Max ($200)", Provider: "claude", Category: "coding",
-				MonthlyUSD: 200, RenewalDay: 1, CLISource: "claude", Domains: []string{"claude.ai"},
-				ManageURL: "https://claude.ai/settings/billing", EstimatedWindowBudgetUSD: 35,
-				CreatedAtUnix: now.Unix(),
-			},
-		},
-		WebActivity: make(map[string]WebTelemetry),
-		Queue:       []QueueTask{},
+		Version:       1,
+		Subscriptions: []Subscription{},
+		WebActivity:   make(map[string]WebTelemetry),
+		Queue:         []QueueTask{},
 	}
 	return s.saveLocked()
 }
@@ -310,9 +293,13 @@ func (s *Store) DeleteSubscription(id string) bool {
 	defer s.mu.Unlock()
 	next := s.state.Subscriptions[:0]
 	removed := false
+	var removedProvider string
+	var wasAuto bool
 	for _, sub := range s.state.Subscriptions {
 		if sub.ID == id {
 			removed = true
+			removedProvider = sub.Provider
+			wasAuto = sub.AutoDetected
 			continue
 		}
 		next = append(next, sub)
@@ -321,8 +308,161 @@ func (s *Store) DeleteSubscription(id string) bool {
 		return false
 	}
 	s.state.Subscriptions = next
+	if wasAuto && removedProvider != "" && !s.isDismissedLocked(removedProvider) {
+		s.state.DismissedProviders = append(s.state.DismissedProviders, removedProvider)
+	}
 	_ = s.saveLocked()
 	return true
+}
+
+func (s *Store) isDismissedLocked(provider string) bool {
+	p := strings.ToLower(strings.TrimSpace(provider))
+	for _, d := range s.state.DismissedProviders {
+		if strings.EqualFold(d, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// DiscoverInput registers or enriches a subscription discovered automatically from disk or browser.
+type DiscoverInput struct {
+	PresetID        string   `json:"preset_id,omitempty"`
+	Domain          string   `json:"domain,omitempty"`
+	Provider        string   `json:"provider,omitempty"`
+	DetectedPlan    string   `json:"detected_plan,omitempty"`
+	MonthlyUSD      float64  `json:"monthly_usd,omitempty"`
+	MonthlyCredits  float64  `json:"monthly_credits,omitempty"`
+	RenewalDay      int      `json:"renewal_day,omitempty"`
+	DetectionSource string   `json:"detection_source,omitempty"` // disk | browser
+	Force           bool     `json:"force,omitempty"`
+}
+
+// UpsertDiscovered adds a newly discovered paid AI subscription or updates plan/renewal metadata
+// on an existing one without duplicating or overriding manually customized plans.
+func (s *Store) UpsertDiscovered(in DiscoverInput) (Subscription, bool, error) {
+	planLow := strings.ToLower(strings.TrimSpace(in.DetectedPlan))
+	if planLow == "free" || planLow == "hobby" || planLow == "free plan" {
+		return Subscription{}, false, nil
+	}
+
+	var preset pricing.Preset
+	hasPreset := false
+	if in.PresetID != "" {
+		preset, hasPreset = pricing.FindPreset(in.PresetID)
+	}
+	if !hasPreset && in.Domain != "" {
+		preset, hasPreset = pricing.MatchPresetByDomainAndPlan(in.Domain, in.DetectedPlan)
+	}
+	if !hasPreset && in.Provider != "" {
+		for _, p := range pricing.Presets {
+			if strings.EqualFold(p.Provider, in.Provider) {
+				preset = p
+				hasPreset = true
+				break
+			}
+		}
+	}
+	if !hasPreset {
+		return Subscription{}, false, nil
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if !in.Force && s.isDismissedLocked(preset.Provider) {
+		return Subscription{}, false, nil
+	}
+
+	// Check if subscription already exists by provider, preset, or domain
+	dom := cleanDomain(in.Domain)
+	for i := range s.state.Subscriptions {
+		sub := &s.state.Subscriptions[i]
+		matched := strings.EqualFold(sub.Provider, preset.Provider) || sub.PresetID == preset.ID
+		if !matched && dom != "" {
+			for _, sd := range sub.Domains {
+				if cleanDomain(sd) == dom {
+					matched = true
+					break
+				}
+			}
+		}
+		if matched {
+			changed := false
+			if in.DetectedPlan != "" && sub.DetectedPlan != in.DetectedPlan {
+				sub.DetectedPlan = in.DetectedPlan
+				changed = true
+			}
+			// If auto-detected and a sharper tier was discovered from browser/billing, upgrade preset metadata
+			if sub.AutoDetected && preset.ID != "" && preset.ID != sub.PresetID && in.DetectedPlan != "" {
+				sub.PresetID = preset.ID
+				sub.Name = preset.Name
+				sub.MonthlyUSD = preset.MonthlyUSD
+				sub.EstimatedWindowBudgetUSD = preset.EstimatedWindowBudgetUSD
+				if preset.MonthlyCredits > 0 {
+					sub.MonthlyCredits = preset.MonthlyCredits
+				}
+				changed = true
+			}
+			if in.MonthlyUSD > 0 && sub.AutoDetected && sub.MonthlyUSD != in.MonthlyUSD {
+				sub.MonthlyUSD = in.MonthlyUSD
+				changed = true
+			}
+			if in.MonthlyCredits > 0 && sub.AutoDetected && sub.MonthlyCredits != in.MonthlyCredits {
+				sub.MonthlyCredits = in.MonthlyCredits
+				changed = true
+			}
+			if in.RenewalDay >= 1 && in.RenewalDay <= 28 && sub.RenewalDay != in.RenewalDay {
+				sub.RenewalDay = in.RenewalDay
+				changed = true
+			}
+			if changed {
+				_ = s.saveLocked()
+			}
+			return *sub, false, nil
+		}
+	}
+
+	src := in.DetectionSource
+	if src == "" {
+		src = "disk"
+	}
+	rDay := in.RenewalDay
+	if rDay < 1 || rDay > 28 {
+		rDay = 1
+	}
+	monthlyUSD := preset.MonthlyUSD
+	if in.MonthlyUSD > 0 {
+		monthlyUSD = in.MonthlyUSD
+	}
+	monthlyCredits := preset.MonthlyCredits
+	if in.MonthlyCredits > 0 {
+		monthlyCredits = in.MonthlyCredits
+	}
+
+	sub := Subscription{
+		ID:                       "sub_" + randHex(4),
+		PresetID:                 preset.ID,
+		Name:                     preset.Name,
+		Provider:                 preset.Provider,
+		Category:                 preset.Category,
+		MonthlyUSD:               monthlyUSD,
+		RenewalDay:               rDay,
+		CLISource:                preset.CLISource,
+		Domains:                  append([]string(nil), preset.Domains...),
+		ManageURL:                preset.ManageURL,
+		EstimatedWindowBudgetUSD: preset.EstimatedWindowBudgetUSD,
+		MonthlyCredits:           monthlyCredits,
+		AutoDetected:             true,
+		DetectionSource:          src,
+		DetectedPlan:             strings.TrimSpace(in.DetectedPlan),
+		CreatedAtUnix:            time.Now().Unix(),
+	}
+	s.state.Subscriptions = append(s.state.Subscriptions, sub)
+	if err := s.saveLocked(); err != nil {
+		return Subscription{}, false, err
+	}
+	return sub, true, nil
 }
 
 // PingInput is sent strictly locally by the Manifest V3 browser extension.
@@ -332,6 +472,10 @@ type PingInput struct {
 	DetectedCredits    *float64 `json:"detected_credits,omitempty"`
 	DetectedCreditsRaw string   `json:"detected_credits_raw,omitempty"`
 	DetectedPlan       string   `json:"detected_plan,omitempty"`
+	RenewalDay         int      `json:"renewal_day,omitempty"`
+	MonthlyUSD         float64  `json:"monthly_usd,omitempty"`
+	MonthlyCredits     float64  `json:"monthly_credits,omitempty"`
+	LoggedIn           bool     `json:"logged_in,omitempty"`
 }
 
 func (s *Store) RecordWebPing(in PingInput) (WebTelemetry, error) {
@@ -348,7 +492,6 @@ func (s *Store) RecordWebPing(in PingInput) (WebTelemetry, error) {
 	}
 
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	now := time.Now().Unix()
 
 	cur := s.state.WebActivity[dom]
@@ -373,8 +516,28 @@ func (s *Store) RecordWebPing(in PingInput) (WebTelemetry, error) {
 	}
 	s.state.WebActivity[dom] = cur
 	s.state.ExtensionLastPingAt = now
-	if err := s.saveLocked(); err != nil {
+	err := s.saveLocked()
+	s.mu.Unlock()
+	if err != nil {
 		return WebTelemetry{}, err
+	}
+
+	// Zero-config web auto-discovery: if user is logged into a known paid AI web studio
+	// (or visible credits/plan badge detected), register it automatically.
+	planLow := strings.ToLower(strings.TrimSpace(in.DetectedPlan))
+	isPaidSignal := (in.DetectedCredits != nil) ||
+		(planLow != "" && planLow != "free" && planLow != "free plan") ||
+		in.MonthlyUSD > 0 ||
+		in.LoggedIn
+	if isPaidSignal {
+		_, _, _ = s.UpsertDiscovered(DiscoverInput{
+			Domain:          dom,
+			DetectedPlan:    in.DetectedPlan,
+			MonthlyUSD:      in.MonthlyUSD,
+			MonthlyCredits:  in.MonthlyCredits,
+			RenewalDay:      in.RenewalDay,
+			DetectionSource: "browser",
+		})
 	}
 	return cur, nil
 }
