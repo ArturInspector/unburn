@@ -3,367 +3,826 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>UNBURN — AI Subscription Optimizer</title>
+  <title>Unburn</title>
   <style>
     :root {
-      --bg: #09090c;
-      --card: #121218;
-      --card2: #181822;
-      --border: #262634;
-      --text: #f3f3f8;
-      --muted: #8f8fa6;
-      --accent: #ff5c35;
-      --accent2: #ff7a59;
-      --green: #22c55e;
-      --amber: #f59e0b;
-      --red: #ef4444;
+      --bg: #09090b;
+      --surface: #0e0e11;
+      --surface-2: #141418;
+      --hover: #1b1b20;
+      --border: #232328;
+      --border-soft: #1c1c21;
+      --text: #f4f4f5;
+      --muted: #8a8a93;
+      --dim: #52525b;
+      --green: #4ade80;
+      --green-border: rgba(74, 222, 128, 0.45);
+      --red: #f87171;
+      --red-bar: #e05252;
+      --bar: #52525b;
+      --bar-hover: #71717a;
     }
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
-      background: radial-gradient(circle at 50% -25%, #2a1311 0%, var(--bg) 52%);
+      background: var(--bg);
       color: var(--text);
       min-height: 100vh;
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+      -webkit-font-smoothing: antialiased;
     }
-    header {
-      max-width: 1080px;
+
+    /* Shell */
+    .shell {
+      display: grid;
+      grid-template-columns: 212px 1fr;
+      min-height: 100vh;
+      max-width: 1200px;
       margin: 0 auto;
-      padding: 20px 20px 10px;
+    }
+    @media (max-width: 760px) {
+      .shell { grid-template-columns: 1fr; }
+      .sidebar { border-right: none; border-bottom: 1px solid var(--border); padding: 14px 16px; }
+      .nav { flex-direction: row; overflow-x: auto; }
+    }
+
+    /* Sidebar */
+    .sidebar {
+      border-right: 1px solid var(--border);
+      padding: 22px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      background: var(--bg);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 0 10px;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+    .nav {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      transition: background .12s, color .12s;
+    }
+    .nav-btn:hover { background: var(--surface-2); color: var(--text); }
+    .nav-btn.active {
+      background: #1a1a1f;
+      border-color: var(--border);
+      color: var(--text);
+    }
+    .nav-btn svg { width: 16px; height: 16px; flex-shrink: 0; opacity: .85; }
+
+    /* Main */
+    .main {
+      padding: 28px 34px 48px;
+      min-width: 0;
+    }
+    @media (max-width: 760px) { .main { padding: 20px 16px; } }
+
+    .topbar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      flex-wrap: wrap;
+      margin-bottom: 22px;
       gap: 12px;
     }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; letter-spacing: -0.02em; }
-    .pill {
-      font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
-      border: 1px solid var(--border); background: var(--card2); color: var(--muted);
+    h1 {
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.025em;
     }
-    .pill.ok { color: var(--green); border-color: rgba(34,197,94,.4); background: rgba(34,197,94,.1); }
-    .pill.warn { color: var(--amber); border-color: rgba(245,158,11,.4); background: rgba(245,158,11,.1); }
-    .pill.bad { color: var(--red); border-color: rgba(239,68,68,.4); background: rgba(239,68,68,.1); }
-    main { max-width: 1080px; margin: 0 auto; padding: 12px 20px 64px; }
-    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
-    @media (max-width: 820px) { .stats { grid-template-columns: repeat(2, 1fr); } }
-    .stat { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
-    .stat .label { font-size: 12px; color: var(--muted); }
-    .stat .val { font-size: 26px; font-weight: 800; margin-top: 6px; letter-spacing: -0.02em; }
-    .tabs { display: flex; gap: 8px; margin: 16px 0; border-bottom: 1px solid var(--border); padding-bottom: 12px; flex-wrap: wrap; }
-    .tab {
-      background: transparent; border: 1px solid transparent; color: var(--muted);
-      padding: 8px 14px; border-radius: 10px; font-weight: 600; cursor: pointer;
-    }
-    .tab.active { background: var(--card2); border-color: var(--border); color: var(--text); }
     .btn {
-      background: var(--accent); color: #fff; border: none; border-radius: 10px;
-      padding: 9px 14px; font-weight: 600; font-size: 13px; cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background .12s, border-color .12s;
     }
-    .btn:hover { background: var(--accent2); }
-    .btn.sec { background: var(--card2); border: 1px solid var(--border); color: var(--text); }
-    .btn.sec:hover { border-color: #46465f; }
-    .btn.sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
-    .grid { display: grid; grid-template-columns: 1.35fr 0.65fr; gap: 18px; align-items: start; }
-    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 18px; margin-bottom: 16px; }
-    .card h2 { margin: 0 0 14px; font-size: 15px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+    .btn:hover { background: var(--hover); border-color: #32323a; }
+    .btn.primary { background: #f4f4f5; color: #09090b; border-color: #f4f4f5; font-weight: 600; }
+    .btn.primary:hover { background: #e4e4e7; }
+    .btn.sm { padding: 5px 10px; font-size: 12px; border-radius: 7px; }
+    .btn.danger { color: var(--red); }
+
+    /* 4 KPI Metrics */
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 860px) { .metrics { grid-template-columns: repeat(2, 1fr); } }
+    .metric {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .metric.highlight {
+      border-color: var(--green-border);
+      background: linear-gradient(180deg, rgba(74, 222, 128, 0.06) 0%, var(--surface) 100%);
+    }
+    .metric-val {
+      font-size: 24px;
+      font-weight: 650;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+    }
+    .metric-val.green { color: var(--green); }
+    .metric-label {
+      margin-top: 7px;
+      font-size: 12.5px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .red-txt { color: var(--red); font-variant-numeric: tabular-nums; }
+    .green-txt { color: var(--green); font-variant-numeric: tabular-nums; }
+
+    /* Compact 14-day chart */
+    .chart-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px 12px;
+      margin-bottom: 24px;
+    }
+    .chart-bars {
+      display: grid;
+      grid-template-columns: repeat(14, 1fr);
+      gap: 7px;
+      align-items: end;
+      height: 82px;
+    }
+    .bar-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      height: 100%;
+      gap: 7px;
+    }
+    .bar-rect {
+      width: 100%;
+      border-radius: 4px 4px 2px 2px;
+      background: var(--bar);
+      transition: background .15s;
+      min-height: 3px;
+    }
+    .bar-rect.zero { background: #1e1e24; }
+    .bar-col:hover .bar-rect { background: var(--bar-hover); }
+    .bar-lbl {
+      font-size: 10.5px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      height: 13px;
+      line-height: 13px;
+      white-space: nowrap;
+    }
+
+    /* Section Header */
+    .sec-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .sec-head h2 {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+    }
+    .count-pill {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 1px 8px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Subscription List Card */
+    .list-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
     .sub-row {
-      background: var(--card2); border: 1px solid var(--border); border-radius: 14px;
-      padding: 14px; margin-bottom: 10px;
+      display: grid;
+      grid-template-columns: 32px 150px 1fr auto 28px;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border-soft);
+      position: relative;
     }
-    .sub-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .bar-bg { height: 7px; border-radius: 999px; background: #0d0d13; overflow: hidden; margin: 10px 0 8px; }
-    .bar-fill { height: 100%; border-radius: 999px; background: var(--green); transition: width .25s; }
-    .bar-fill.warn { background: var(--amber); }
-    .bar-fill.bad { background: var(--red); }
-    .muted { color: var(--muted); font-size: 12px; }
-    .alert-box {
-      background: rgba(239,68,68,.1); border: 1px solid rgba(239,68,68,.4);
-      border-radius: 14px; padding: 14px 16px; margin-bottom: 16px;
-      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+    .sub-row:last-child { border-bottom: none; }
+    .sub-row:hover { background: rgba(255,255,255,0.015); }
+    @media (max-width: 720px) {
+      .sub-row { grid-template-columns: 28px 1fr auto 24px; }
+      .sub-progress { grid-column: 1 / -1; }
     }
+
+    .provider-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+      background: #1b1b22;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .provider-icon.claude { color: #e88a5a; background: rgba(232,138,90,0.08); border-color: rgba(232,138,90,0.22); }
+    .provider-icon.higgsfield { color: #f4f4f5; background: #18181c; }
+
+    .sub-name {
+      font-size: 14px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sub-progress {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-width: 340px;
+    }
+    .sub-nums {
+      font-size: 13px;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sub-nums .pct { color: var(--muted); }
+    .sub-nums .pct.bad { color: var(--red); }
+    .sub-nums .pct.good { color: var(--green); }
+    .track {
+      height: 4px;
+      border-radius: 999px;
+      background: #23232a;
+      overflow: hidden;
+    }
+    .fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--dim);
+    }
+    .fill.good { background: var(--green); }
+    .fill.bad { background: var(--red-bar); }
+    .fill.neutral { background: #a1a1aa; }
+
+    .sub-renew {
+      font-size: 12.5px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .menu-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .menu-btn:hover { background: var(--surface-2); color: var(--text); }
+
+    /* Context popover */
+    .popover {
+      position: absolute;
+      right: 16px;
+      top: 46px;
+      background: #16161b;
+      border: 1px solid #2e2e36;
+      border-radius: 9px;
+      padding: 4px;
+      min-width: 148px;
+      z-index: 30;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .popover a, .popover button {
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 12.5px;
+      padding: 7px 10px;
+      border-radius: 6px;
+      text-align: left;
+      text-decoration: none;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .popover a:hover, .popover button:hover { background: #23232b; }
+    .popover button.danger { color: var(--red); }
+
+    /* Secondary views (Audit, Settings) */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .kv-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 760px) { .kv-grid { grid-template-columns: 1fr; } }
+    .kv {
+      background: var(--surface-2);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .kv .k { font-size: 12px; color: var(--muted); }
+    .kv .v { font-size: 16px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .kv .sub { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+
+    .queue-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-soft);
+      flex-wrap: wrap;
+    }
+    .queue-item:last-child { border-bottom: none; }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Form inputs & Modal */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.68);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
+    }
+    .modal {
+      width: 100%;
+      max-width: 400px;
+      background: #111115;
+      border: 1px solid #2b2b34;
+      border-radius: 14px;
+      padding: 20px;
+    }
+    .modal h3 { font-size: 15px; font-weight: 600; margin-bottom: 14px; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
     input, select, textarea {
-      width: 100%; background: #0c0c11; border: 1px solid var(--border); color: var(--text);
-      border-radius: 10px; padding: 9px 11px; font-size: 13px; font-family: inherit;
+      width: 100%;
+      background: #09090c;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-family: inherit;
     }
-    .stack { display: flex; flex-direction: column; gap: 10px; }
-    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    .hidden { display: none; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: #52525b; }
+    .row { display: flex; gap: 10px; align-items: center; }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); display: inline-block; }
+    .status-dot.on { background: var(--green); }
+    .hidden { display: none !important; }
     pre {
-      background: #0b0b10; border: 1px solid var(--border); border-radius: 10px;
-      padding: 10px; font-size: 12px; color: #c4b5fd; overflow-x: auto; white-space: pre-wrap;
+      background: #0a0a0d;
+      border: 1px solid var(--border-soft);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12px;
+      color: #a1a1aa;
+      overflow-x: auto;
+      white-space: pre-wrap;
     }
-    a { color: #93c5fd; text-decoration: none; }
-    a:hover { text-decoration: underline; }
   </style>
 </head>
 <body>
-  <header>
-    <div class="brand">
-      <span>🔥 UNBURN</span>
-      <span class="pill" id="platformPill">loading...</span>
-      <span class="pill" id="livePill">● SSE connecting</span>
-      <span class="pill" id="extPill">Extension: waiting</span>
-    </div>
-    <div class="row">
-      <button class="btn sec" id="rescanBtn">↻ Rescan CLI Logs</button>
-      <button class="btn" id="shareBtn">📋 Copy X/Reddit Receipt</button>
-    </div>
-  </header>
-
-  <main>
-    <div id="alertsArea"></div>
-
-    <div class="stats">
-      <div class="stat">
-        <div class="label">Monthly AI Plans</div>
-        <div class="val" id="statMonthly">$0</div>
-      </div>
-      <div class="stat">
-        <div class="label">Extracted Value (30d)</div>
-        <div class="val" style="color:var(--green)" id="statExtracted">$0</div>
-      </div>
-      <div class="stat">
-        <div class="label">Estimated Burned / Wasted</div>
-        <div class="val" style="color:var(--red)" id="statWasted">$0</div>
-      </div>
-      <div class="stat">
-        <div class="label">Local CLI API-Equiv (30d)</div>
-        <div class="val" id="statCLI">$0</div>
-        <div class="muted" id="statCacheSaved" style="margin-top:4px;">Cache saved: $0</div>
-      </div>
-    </div>
-
-    <div class="card" style="padding:14px 18px;">
-      <h2 style="margin-bottom:8px;">
-        <span>14-Day Local CLI Burn (Claude Code + Codex + Gemini)</span>
-        <span class="muted" id="dedupNote"></span>
-      </h2>
-      <div id="chart14d" style="display:flex;align-items:flex-end;gap:6px;height:78px;padding-top:8px;"></div>
-    </div>
-
-    <div class="tabs">
-      <button class="tab active" data-tab="subs">📊 Subscriptions & Audit</button>
-      <button class="tab" data-tab="queue">⚡ Auto-Burn Queue</button>
-      <button class="tab" data-tab="ext">🧩 Browser Extension (Higgsfield & Web AI)</button>
-    </div>
-
-    <!-- TAB 1: SUBSCRIPTIONS -->
-    <section id="tab-subs" class="grid">
-      <div class="card">
-        <h2>Active AI Subscriptions <span class="muted" id="subCount">0 tracked</span></h2>
-        <div id="subsList"></div>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12.7 2.3c.2 3.1-1.6 5.2-3.4 7.1-1.9 2-3.8 4-3.8 7.1a6.5 6.5 0 0 0 13 0c0-3.8-2.4-6.9-3.9-9-.3 1.4-1.2 2.4-2.3 2.8.8-2.5.9-5.6.4-8z"/>
+        </svg>
+        <span>Unburn</span>
       </div>
 
-      <div class="card">
-        <h2>Add Subscription (1-Click Preset)</h2>
-        <div class="stack">
-          <select id="presetSelect"></select>
-          <input id="customName" placeholder="Name (optional override)" />
-          <div class="row">
-            <input id="customPrice" type="number" step="1" placeholder="Monthly $" style="flex:1" />
-            <input id="customDay" type="number" min="1" max="28" value="1" placeholder="Renewal day (1-28)" style="flex:1" />
-          </div>
-          <button class="btn" id="addSubBtn">Add to Audit</button>
+      <nav class="nav">
+        <button class="nav-btn active" data-view="dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5Z"/></svg>
+          Dashboard
+        </button>
+        <button class="nav-btn" data-view="subscriptions">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>
+          Subscriptions
+        </button>
+        <button class="nav-btn" data-view="audit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg>
+          Audit
+        </button>
+        <button class="nav-btn" data-view="settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+          Settings
+        </button>
+      </nav>
+    </aside>
+
+    <main class="main">
+      <!-- VIEW 1: DASHBOARD -->
+      <section id="view-dashboard">
+        <div class="topbar">
+          <h1>Dashboard</h1>
+          <button class="btn" id="openAddModalBtn">+ Add subscription</button>
         </div>
-        <h2 style="margin-top:20px;">CLI Windows (5h / 7d)</h2>
-        <div id="cliSummary" class="muted">No local Claude Code or Codex logs detected yet.</div>
-      </div>
-    </section>
 
-    <!-- TAB 2: AUTO-BURN QUEUE -->
-    <section id="tab-queue" class="grid hidden">
-      <div class="card">
-        <h2>Auto-Burn Backlog Queue</h2>
-        <p class="muted" style="margin:0 0 12px;">
-          Before your 5-hour or weekly rolling quota resets, Unburn automatically executes your own local tasks (tests, docs, refactors, batch scripts) so paid limits never expire unused.
-        </p>
-        <div id="queueList"></div>
-      </div>
-
-      <div class="card">
-        <h2>Add Auto-Burn Task</h2>
-        <div class="stack">
-          <input id="qTitle" placeholder="Task title (e.g. Generate unit tests for src/)" />
-          <select id="qSource">
-            <option value="claude">Trigger on Claude Code 5h block</option>
-            <option value="codex">Trigger on Codex CLI 5h block</option>
-            <option value="gemini">Trigger on Gemini CLI 5h block</option>
-            <option value="shell">Manual / Shell command</option>
-          </select>
-          <input id="qCwd" placeholder="Working directory (blank = current dir)" />
-          <textarea id="qCmd" rows="3" placeholder='Command, e.g. claude -p "Write missing unit tests for ./internal"'></textarea>
-          <div class="row">
-            <input id="qMinBefore" type="number" value="45" placeholder="Min before reset" style="flex:1" />
-            <input id="qMinUnused" type="number" value="30" placeholder="Min unused %" style="flex:1" />
+        <div class="metrics">
+          <div class="metric highlight">
+            <div class="metric-val green" id="mExtracted">$0.00</div>
+            <div class="metric-label">Extracted (30d)</div>
           </div>
-          <button class="btn" id="addTaskBtn">Add to Auto-Burn Queue</button>
+          <div class="metric">
+            <div class="metric-val" id="mBurned">$0.00</div>
+            <div class="metric-label">Burned <span class="red-txt" id="mWastePct">0%</span></div>
+          </div>
+          <div class="metric">
+            <div class="metric-val" id="mMonthly">$0</div>
+            <div class="metric-label">Monthly plans</div>
+          </div>
+          <div class="metric">
+            <div class="metric-val" id="mCLI">$0.00</div>
+            <div class="metric-label">Local CLI (30d)</div>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-bars" id="chartBars"></div>
+        </div>
+
+        <div class="sec-head">
+          <h2>Subscriptions</h2>
+          <span class="count-pill" id="dashSubCount">0</span>
+        </div>
+        <div class="list-card" id="dashSubList"></div>
+      </section>
+
+      <!-- VIEW 2: SUBSCRIPTIONS -->
+      <section id="view-subscriptions" class="hidden">
+        <div class="topbar">
+          <h1>Subscriptions</h1>
+          <button class="btn" id="openAddModalBtn2">+ Add subscription</button>
+        </div>
+        <div class="list-card" id="fullSubList"></div>
+      </section>
+
+      <!-- VIEW 3: AUDIT & AUTO-BURN -->
+      <section id="view-audit" class="hidden">
+        <div class="topbar">
+          <h1>Audit</h1>
+          <div class="row">
+            <button class="btn" id="rescanBtn">Rescan logs</button>
+            <button class="btn" id="copyReceiptBtn">Copy receipt</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="sec-head"><h2>Local CLI Breakdown</h2></div>
+          <div class="kv-grid" id="cliGrid"></div>
+        </div>
+
+        <div class="sec-head" style="justify-content:space-between;">
+          <div class="row">
+            <h2>Auto-Burn Queue</h2>
+            <span class="count-pill" id="queueCount">0</span>
+          </div>
+          <button class="btn sm" id="openTaskModalBtn">+ Add task</button>
+        </div>
+        <div class="list-card" id="queueList"></div>
+      </section>
+
+      <!-- VIEW 4: SETTINGS -->
+      <section id="view-settings" class="hidden">
+        <div class="topbar">
+          <h1>Settings</h1>
+        </div>
+
+        <div class="panel">
+          <div class="kv-grid">
+            <div class="kv">
+              <div class="k">Daemon</div>
+              <div class="v"><span class="status-dot on" id="sseDot"></span> <span id="sseText">Live</span></div>
+              <div class="sub" id="platformText">—</div>
+            </div>
+            <div class="kv">
+              <div class="k">Browser Extension</div>
+              <div class="v"><span class="status-dot" id="extDot"></span> <span id="extText">Not synced</span></div>
+              <div class="sub">127.0.0.1:4242</div>
+            </div>
+            <div class="kv">
+              <div class="k">Prompt Cache Saved</div>
+              <div class="v green-txt" id="cacheSavedVal">$0.00</div>
+              <div class="sub" id="dedupText">0 duplicate chunks</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="sec-head"><h2>Browser Extension</h2></div>
+          <pre>chrome://extensions -> Developer mode ON -> Load unpacked -> select /extension</pre>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: ADD SUBSCRIPTION -->
+  <div id="addSubModal" class="modal-bg hidden">
+    <div class="modal">
+      <h3>Add subscription</h3>
+      <div class="field">
+        <label>Service</label>
+        <select id="presetSelect"></select>
+      </div>
+      <div class="field">
+        <label>Name</label>
+        <input id="subNameInput" placeholder="e.g. Higgsfield Plus" />
+      </div>
+      <div class="row">
+        <div class="field" style="flex:1">
+          <label>Monthly USD</label>
+          <input id="subPriceInput" type="number" step="1" min="1" value="59" />
+        </div>
+        <div class="field" style="flex:1">
+          <label>Renewal day (1-28)</label>
+          <input id="subDayInput" type="number" min="1" max="28" value="1" />
         </div>
       </div>
-    </section>
-
-    <!-- TAB 3: EXTENSION SETUP -->
-    <section id="tab-ext" class="hidden">
-      <div class="card">
-        <h2>Connect Chrome / Edge / Brave Extension (2 Minutes)</h2>
-        <p class="muted" style="font-size:13px;line-height:1.55;">
-          Higgsfield, Runway, Kling, Midjourney, ElevenLabs, ChatGPT Web, and Claude Web live in your browser.
-          The Unburn Manifest V3 extension tracks active sessions and reads visible credit counters directly when you visit those tabs — <b>zero cookies read, zero passwords, 100% local</b>.
-        </p>
-        <pre>1. Open chrome://extensions (or brave://extensions / edge://extensions)
-2. Toggle "Developer mode" ON (top right)
-3. Click "Load unpacked" -> select the /extension folder from this repo
-4. Visit higgsfield.ai, claude.ai, chatgpt.com, runwayml.com, or klingai.com — stats sync here automatically!</pre>
+      <div class="row" style="justify-content:flex-end;margin-top:6px;">
+        <button class="btn" id="closeSubModal">Cancel</button>
+        <button class="btn primary" id="saveSubBtn">Add</button>
       </div>
-    </section>
-  </main>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD AUTO-BURN TASK -->
+  <div id="addTaskModal" class="modal-bg hidden">
+    <div class="modal">
+      <h3>Add Auto-Burn task</h3>
+      <div class="field">
+        <label>Title</label>
+        <input id="taskTitle" placeholder="Generate missing tests" />
+      </div>
+      <div class="field">
+        <label>Window trigger</label>
+        <select id="taskSource">
+          <option value="claude">Claude Code 5h block</option>
+          <option value="codex">Codex CLI 5h block</option>
+          <option value="gemini">Gemini CLI 5h block</option>
+          <option value="shell">Manual / Shell</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Command</label>
+        <textarea id="taskCmd" rows="2" placeholder='claude -p "Write unit tests for ./internal"'></textarea>
+      </div>
+      <div class="row">
+        <div class="field" style="flex:1">
+          <label>Minutes before reset</label>
+          <input id="taskMinBefore" type="number" value="45" />
+        </div>
+        <div class="field" style="flex:1">
+          <label>Min unused %</label>
+          <input id="taskMinUnused" type="number" value="30" />
+        </div>
+      </div>
+      <div class="row" style="justify-content:flex-end;margin-top:6px;">
+        <button class="btn" id="closeTaskModal">Cancel</button>
+        <button class="btn primary" id="saveTaskBtn">Save</button>
+      </div>
+    </div>
+  </div>
 
   <script>
     const $ = (id) => document.getElementById(id);
     let overview = null;
+    let openMenuId = null;
 
     async function api(path, opts = {}) {
-      const res = await fetch(path, {
-        headers: { "Content-Type": "application/json" },
-        ...opts,
-      });
+      const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "HTTP " + res.status);
       return data;
     }
 
-    function pillClass(verdict) {
-      if (verdict === "WINNING" || verdict === "OK") return "ok";
-      if (verdict === "UNDERUSED") return "warn";
-      return "bad";
+    function shortName(name) {
+      return name.replace(/\s*\(\$\d+[^)]*\)\s*$/, "").trim();
+    }
+
+    function providerIconHTML(provider) {
+      const p = (provider || "").toLowerCase();
+      if (p === "claude") {
+        return `<div class="provider-icon claude"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/></svg></div>`;
+      }
+      if (p === "higgsfield") return `<div class="provider-icon higgsfield">H</div>`;
+      if (p === "runway") return `<div class="provider-icon">R</div>`;
+      if (p === "kling") return `<div class="provider-icon">K</div>`;
+      if (p === "openai") return `<div class="provider-icon">O</div>`;
+      if (p === "cursor") return `<div class="provider-icon">C</div>`;
+      if (p === "gemini") return `<div class="provider-icon">G</div>`;
+      return `<div class="provider-icon">${(p[0] || "A").toUpperCase()}</div>`;
+    }
+
+    function renderSubRows(subs, showMeta = false) {
+      if (!subs.length) {
+        return `<div style="padding:20px;color:var(--muted);font-size:13px;">No subscriptions tracked.</div>`;
+      }
+      return subs
+        .map((s) => {
+          const pct = Math.min(100, s.utilization_pct);
+          const isGood = s.utilization_pct >= 50;
+          const isBad = s.utilization_pct > 0 && s.utilization_pct < 35;
+          const fillCls = isGood ? "good" : isBad ? "bad" : pct === 0 ? "" : "neutral";
+          const pctCls = isBad ? "bad" : isGood ? "good" : "";
+          const metaExtra = showMeta && s.detected_credits_raw
+            ? ` · ${s.detected_credits_raw}`
+            : showMeta && s.window_5h_remaining_min != null
+            ? ` · 5h reset ${s.window_5h_remaining_min}m`
+            : "";
+
+          return `
+          <div class="sub-row">
+            ${providerIconHTML(s.provider)}
+            <div class="sub-name" title="${s.name}">${shortName(s.name)}</div>
+            <div class="sub-progress">
+              <div class="sub-nums">
+                <span>$${Math.round(s.monthly_usd)}</span>
+                <span style="color:var(--dim)">·</span>
+                <span class="pct ${pctCls}">${s.utilization_pct}%</span>
+                <span style="color:var(--muted);font-size:11.5px;">${metaExtra}</span>
+              </div>
+              <div class="track"><div class="fill ${fillCls}" style="width:${pct}%"></div></div>
+            </div>
+            <div class="sub-renew">Renews in ${s.days_until_renewal}d</div>
+            <button class="menu-btn" onclick="toggleMenu(event, '${s.id}')" aria-label="Actions">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg>
+            </button>
+            ${openMenuId === s.id ? `
+              <div class="popover">
+                ${s.manage_url ? `<a href="${s.manage_url}" target="_blank" rel="noreferrer">Open billing</a>` : ""}
+                <button class="danger" onclick="delSub('${s.id}')">Remove</button>
+              </div>` : ""}
+          </div>`;
+        })
+        .join("");
     }
 
     function render() {
       if (!overview) return;
-      $("platformPill").textContent = overview.platform;
-      const extPill = $("extPill");
-      extPill.textContent = overview.extension_connected ? "🧩 Extension: Connected" : "🧩 Extension: Not synced yet";
-      extPill.className = "pill " + (overview.extension_connected ? "ok" : "");
 
-      $("statMonthly").textContent = `$${overview.summary.total_monthly_usd.toFixed(0)}`;
-      $("statExtracted").textContent = `$${overview.summary.total_extracted_usd.toFixed(2)}`;
-      $("statWasted").textContent = `$${overview.summary.total_wasted_usd.toFixed(2)} (${overview.summary.waste_pct}%)`;
-      $("statCLI").textContent = `$${overview.scan.total_api_equiv_30d_usd.toFixed(2)}`;
-      $("statCacheSaved").textContent = `Prompt cache saved: $${(overview.scan.total_cache_savings_30d_usd || 0).toFixed(2)}`;
-      $("dedupNote").textContent = overview.scan.total_deduplicated_lines
-        ? `${overview.scan.total_deduplicated_lines} duplicate stream chunks removed`
-        : `Zero duplicate chunks`;
+      // 4 KPI metrics
+      $("mExtracted").textContent = `$${overview.summary.total_extracted_usd.toFixed(2)}`;
+      $("mBurned").textContent = `$${overview.summary.total_wasted_usd.toFixed(2)}`;
+      $("mWastePct").textContent = `${overview.summary.waste_pct}%`;
+      $("mMonthly").textContent = `$${Math.round(overview.summary.total_monthly_usd)}`;
+      $("mCLI").textContent = `$${overview.scan.total_api_equiv_30d_usd.toFixed(2)}`;
 
-      // 14-day daily bar chart
+      // Compact 14-day chart (clean monochrome grey bars, labels every 2 days)
       const days = overview.scan.daily_14d || [];
       const maxVal = Math.max(1, ...days.map((d) => d.cost_usd));
-      $("chart14d").innerHTML = days
-        .map((d) => {
-          const h = Math.max(4, Math.round((d.cost_usd / maxVal) * 62));
-          const lbl = d.date.slice(5);
-          return `<div title="${d.date}: $${d.cost_usd.toFixed(2)} (${d.requests} reqs, cache saved $${d.cache_savings_usd.toFixed(2)})" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;">
-            <div style="width:100%;height:${h}px;background:${d.cost_usd > 0 ? 'var(--accent)' : '#232330'};border-radius:5px 5px 2px 2px;"></div>
-            <span style="font-size:10px;color:var(--muted);">${lbl}</span>
+      $("chartBars").innerHTML = days
+        .map((d, idx) => {
+          const h = d.cost_usd > 0 ? Math.max(6, Math.round((d.cost_usd / maxVal) * 60)) : 4;
+          const lbl = idx % 2 === 0 ? d.date.slice(5) : "";
+          return `
+          <div class="bar-col" title="${d.date}: $${d.cost_usd.toFixed(2)} (${d.requests} reqs)">
+            <div class="bar-rect ${d.cost_usd === 0 ? "zero" : ""}" style="height:${h}px"></div>
+            <span class="bar-lbl">${lbl}</span>
           </div>`;
         })
         .join("");
 
-      // Alerts
-      $("alertsArea").innerHTML = (overview.alerts || [])
+      // Subscription lists
+      $("dashSubCount").textContent = overview.subscriptions.length;
+      $("dashSubList").innerHTML = renderSubRows(overview.subscriptions, false);
+      $("fullSubList").innerHTML = renderSubRows(overview.subscriptions, true);
+
+      // Audit view: CLI breakdown
+      const sources = [
+        ["Claude Code", overview.scan.by_source.claude],
+        ["Codex CLI", overview.scan.by_source.codex],
+        ["Gemini CLI", overview.scan.by_source.gemini],
+      ];
+      $("cliGrid").innerHTML = sources
         .map(
-          (a) => `
-          <div class="alert-box">
-            <div>
-              <strong>⚠️ ${a.name}</strong>
-              <div style="font-size:13px;margin-top:3px;">${a.message}</div>
-            </div>
-            ${a.manage_url ? `<a class="btn sm" href="${a.manage_url}" target="_blank" rel="noreferrer">Manage / Pause →</a>` : ""}
+          ([label, d]) => `
+          <div class="kv">
+            <div class="k">${label}</div>
+            <div class="v">$${d.window_30d.cost_usd.toFixed(2)}</div>
+            <div class="sub">5h block $${d.window_5h.cost_usd.toFixed(2)} · ${d.scanned_files} files</div>
           </div>`
         )
         .join("");
 
-      // Presets dropdown
-      const sel = $("presetSelect");
-      if (!sel.options.length) {
-        sel.innerHTML =
-          overview.presets
-            .map((p) => `<option value="${p.id}">${p.name} [${p.category}]</option>`)
-            .join("") + `<option value="custom">Custom AI Subscription</option>`;
-        sel.addEventListener("change", () => {
-          const p = overview.presets.find((x) => x.id === sel.value);
-          if (p) {
-            $("customName").value = p.name;
-            $("customPrice").value = p.monthly_usd;
-          }
-        });
-      }
-
-      // Subscriptions list
-      $("subCount").textContent = `${overview.subscriptions.length} tracked`;
-      $("subsList").innerHTML = overview.subscriptions
-        .map((s) => {
-          const pct = Math.min(100, s.utilization_pct);
-          const barCls = s.verdict === "WINNING" || s.verdict === "OK" ? "" : s.verdict === "UNDERUSED" ? "warn" : "bad";
-          const burnedDelta = s.credits_burned_recent ? ` (-${s.credits_burned_recent} burned)` : "";
-          const liveInfo = s.detected_credits_raw
-            ? ` · Live credits: <b>${s.detected_credits_raw}</b>${burnedDelta}`
-            : s.window_5h_remaining_min !== null && s.window_5h_remaining_min !== undefined
-            ? ` · 5h block: <b>${s.window_5h_pct}%</b> (resets in ${s.window_5h_remaining_min}m)`
-            : "";
-          return `
-          <div class="sub-row">
-            <div class="sub-head">
-              <div>
-                <strong>${s.name}</strong>
-                <span class="pill ${pillClass(s.verdict)}" style="margin-left:6px;">${s.verdict}</span>
-              </div>
-              <div class="row">
-                <span class="muted">Renews in ${s.days_until_renewal}d</span>
-                ${s.manage_url ? `<a class="btn sec sm" href="${s.manage_url}" target="_blank" rel="noreferrer">Billing</a>` : ""}
-                <button class="btn sec sm" onclick="delSub('${s.id}')">✕</button>
-              </div>
-            </div>
-            <div class="bar-bg"><div class="bar-fill ${barCls}" style="width:${pct}%"></div></div>
-            <div class="muted">
-              Used ~<b>$${s.extracted_usd.toFixed(2)}</b> / $${s.monthly_usd} (${s.utilization_pct}%) · Web active: ${s.web_active_min_30d}m · CLI: $${s.cli_api_value_30d_usd.toFixed(2)}${liveInfo}
-            </div>
-            <div style="font-size:12.5px;margin-top:6px;">↳ ${s.recommendation}</div>
-          </div>`;
-        })
-        .join("");
-
-      // CLI summary
-      const cl = overview.scan.by_source.claude;
-      const cx = overview.scan.by_source.codex;
-      const gm = overview.scan.by_source.gemini;
-      $("cliSummary").innerHTML = `
-        <div style="margin-bottom:6px;"><b>Claude Code:</b> ${cl.scanned_files} files · 30d $${cl.window_30d.cost_usd.toFixed(2)} · 5h block $${cl.window_5h.cost_usd.toFixed(2)} · peak $${cl.observed_block_peak_usd.toFixed(2)}</div>
-        <div style="margin-bottom:6px;"><b>Codex CLI:</b> ${cx.scanned_files} files · 30d $${cx.window_30d.cost_usd.toFixed(2)} · 5h block $${cx.window_5h.cost_usd.toFixed(2)}</div>
-        <div><b>Gemini CLI:</b> ${gm.scanned_files} files · 30d $${gm.window_30d.cost_usd.toFixed(2)} · 5h block $${gm.window_5h.cost_usd.toFixed(2)}</div>
-      `;
-
-      // Queue list
+      // Auto-Burn Queue
+      $("queueCount").textContent = overview.queue.length;
       $("queueList").innerHTML = overview.queue.length
         ? overview.queue
             .map(
               (q) => `
-          <div class="sub-row">
-            <div class="sub-head">
-              <div><strong>${q.title}</strong> <span class="pill">${q.target_source} · ${q.status}</span></div>
-              <div class="row">
-                <button class="btn sec sm" onclick="runTask('${q.id}', true)">Dry Run</button>
-                <button class="btn sm" onclick="runTask('${q.id}', false)">Run Now</button>
-                <button class="btn sec sm" onclick="delTask('${q.id}')">✕</button>
+            <div class="queue-item">
+              <div>
+                <div style="font-size:13.5px;font-weight:500;">${q.title} <span class="count-pill" style="margin-left:6px;">${q.status}</span></div>
+                <div class="mono" style="margin-top:4px;">${q.command}</div>
               </div>
-            </div>
-            <div class="muted" style="margin-top:6px;">Trigger: ≤ ${q.trigger_before_reset_min}m before reset when unused ≥ ${q.min_unused_pct}%</div>
-            <pre style="margin:8px 0 0;">$ ${q.command}</pre>
-            ${q.last_output ? `<pre style="margin:8px 0 0;color:#86efac;">${q.last_output}</pre>` : ""}
-          </div>`
+              <div class="row">
+                <button class="btn sm" onclick="runTask('${q.id}', true)">Dry run</button>
+                <button class="btn sm" onclick="runTask('${q.id}', false)">Run</button>
+                <button class="btn sm danger" onclick="delTask('${q.id}')">Remove</button>
+              </div>
+            </div>`
             )
             .join("")
-        : `<div class="muted">No queued Auto-Burn tasks yet. Add your first backlog task on the right.</div>`;
+        : `<div style="padding:18px;color:var(--muted);font-size:13px;">No queued tasks.</div>`;
+
+      // Settings view
+      $("platformText").textContent = overview.platform;
+      $("extDot").className = "status-dot " + (overview.extension_connected ? "on" : "");
+      $("extText").textContent = overview.extension_connected ? "Connected" : "Not synced";
+      $("cacheSavedVal").textContent = `$${(overview.scan.total_cache_savings_30d_usd || 0).toFixed(2)}`;
+      $("dedupText").textContent = `${overview.scan.total_deduplicated_lines || 0} duplicate chunks skipped`;
+
+      // Populate presets once
+      const sel = $("presetSelect");
+      if (!sel.options.length && overview.presets) {
+        sel.innerHTML =
+          overview.presets.map((p) => `<option value="${p.id}">${p.name}</option>`).join("") +
+          `<option value="custom">Custom</option>`;
+        sel.addEventListener("change", () => {
+          const p = overview.presets.find((x) => x.id === sel.value);
+          if (p) {
+            $("subNameInput").value = shortName(p.name);
+            $("subPriceInput").value = p.monthly_usd;
+          }
+        });
+        const first = overview.presets[0];
+        if (first) {
+          $("subNameInput").value = shortName(first.name);
+          $("subPriceInput").value = first.monthly_usd;
+        }
+      }
     }
 
     async function refresh() {
@@ -371,7 +830,17 @@
       render();
     }
 
+    window.toggleMenu = (e, id) => {
+      e.stopPropagation();
+      openMenuId = openMenuId === id ? null : id;
+      render();
+    };
+    document.addEventListener("click", () => {
+      if (openMenuId) { openMenuId = null; render(); }
+    });
+
     window.delSub = async (id) => {
+      openMenuId = null;
       await api("/api/subscriptions/" + id, { method: "DELETE" });
       refresh();
     };
@@ -379,18 +848,60 @@
       await api("/api/queue/" + id, { method: "DELETE" });
       refresh();
     };
-    window.runTask = async (id, dryRun) => {
-      await api(`/api/queue/${id}/run`, { method: "POST", body: JSON.stringify({ dry_run: dryRun }) });
+    window.runTask = async (id, dry) => {
+      await api(`/api/queue/${id}/run`, { method: "POST", body: JSON.stringify({ dry_run: dry }) });
       refresh();
     };
 
-    document.querySelectorAll(".tab").forEach((b) => {
-      b.addEventListener("click", () => {
-        document.querySelectorAll(".tab").forEach((x) => x.classList.remove("active"));
-        b.classList.add("active");
-        const t = b.dataset.tab;
-        ["subs", "queue", "ext"].forEach((k) => $("tab-" + k).classList.toggle("hidden", k !== t));
+    // Sidebar navigation
+    document.querySelectorAll(".nav-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const v = btn.dataset.view;
+        ["dashboard", "subscriptions", "audit", "settings"].forEach((k) => {
+          $("view-" + k).classList.toggle("hidden", k !== v);
+        });
       });
+    });
+
+    // Modals
+    const showSubModal = () => $("addSubModal").classList.remove("hidden");
+    $("openAddModalBtn").addEventListener("click", showSubModal);
+    $("openAddModalBtn2").addEventListener("click", showSubModal);
+    $("closeSubModal").addEventListener("click", () => $("addSubModal").classList.add("hidden"));
+
+    $("saveSubBtn").addEventListener("click", async () => {
+      await api("/api/subscriptions", {
+        method: "POST",
+        body: JSON.stringify({
+          preset_id: $("presetSelect").value,
+          name: $("subNameInput").value,
+          monthly_usd: parseFloat($("subPriceInput").value || "20"),
+          renewal_day: parseInt($("subDayInput").value || "1", 10),
+        }),
+      });
+      $("addSubModal").classList.add("hidden");
+      refresh();
+    });
+
+    $("openTaskModalBtn").addEventListener("click", () => $("addTaskModal").classList.remove("hidden"));
+    $("closeTaskModal").addEventListener("click", () => $("addTaskModal").classList.add("hidden"));
+    $("saveTaskBtn").addEventListener("click", async () => {
+      await api("/api/queue", {
+        method: "POST",
+        body: JSON.stringify({
+          title: $("taskTitle").value,
+          target_source: $("taskSource").value,
+          command: $("taskCmd").value,
+          trigger_before_reset_min: parseInt($("taskMinBefore").value || "45", 10),
+          min_unused_pct: parseInt($("taskMinUnused").value || "30", 10),
+        }),
+      });
+      $("addTaskModal").classList.add("hidden");
+      $("taskTitle").value = "";
+      $("taskCmd").value = "";
+      refresh();
     });
 
     $("rescanBtn").addEventListener("click", async () => {
@@ -398,60 +909,25 @@
       render();
     });
 
-    $("shareBtn").addEventListener("click", async () => {
+    $("copyReceiptBtn").addEventListener("click", async () => {
       const data = await api("/api/share-card");
       await navigator.clipboard.writeText(data.text);
-      $("shareBtn").textContent = "✅ Copied!";
-      setTimeout(() => ($("shareBtn").textContent = "📋 Copy X/Reddit Receipt"), 1800);
-    });
-
-    $("addSubBtn").addEventListener("click", async () => {
-      await api("/api/subscriptions", {
-        method: "POST",
-        body: JSON.stringify({
-          preset_id: $("presetSelect").value,
-          name: $("customName").value,
-          monthly_usd: parseFloat($("customPrice").value || "0"),
-          renewal_day: parseInt($("customDay").value || "1", 10),
-        }),
-      });
-      $("customName").value = "";
-      $("customPrice").value = "";
-      refresh();
-    });
-
-    $("addTaskBtn").addEventListener("click", async () => {
-      await api("/api/queue", {
-        method: "POST",
-        body: JSON.stringify({
-          title: $("qTitle").value,
-          target_source: $("qSource").value,
-          cwd: $("qCwd").value,
-          command: $("qCmd").value,
-          trigger_before_reset_min: parseInt($("qMinBefore").value || "45", 10),
-          min_unused_pct: parseInt($("qMinUnused").value || "30", 10),
-        }),
-      });
-      $("qTitle").value = "";
-      $("qCmd").value = "";
-      refresh();
+      $("copyReceiptBtn").textContent = "Copied";
+      setTimeout(() => ($("copyReceiptBtn").textContent = "Copy receipt"), 1500);
     });
 
     function connectSSE() {
       const es = new EventSource("/api/events");
       es.onopen = () => {
-        $("livePill").textContent = "● Live SSE";
-        $("livePill").className = "pill ok";
+        $("sseDot").className = "status-dot on";
+        $("sseText").textContent = "Live";
       };
       es.onmessage = (ev) => {
-        try {
-          overview = JSON.parse(ev.data);
-          render();
-        } catch {}
+        try { overview = JSON.parse(ev.data); render(); } catch {}
       };
       es.onerror = () => {
-        $("livePill").textContent = "● Reconnecting...";
-        $("livePill").className = "pill warn";
+        $("sseDot").className = "status-dot";
+        $("sseText").textContent = "Reconnecting";
       };
     }
 

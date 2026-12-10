@@ -4,88 +4,178 @@
   <meta charset="UTF-8" />
   <title>Unburn</title>
   <style>
+    :root {
+      --bg: #0b0b0e;
+      --surface: #131317;
+      --border: #232329;
+      --text: #f4f4f5;
+      --muted: #8a8a93;
+      --green: #4ade80;
+      --red: #f87171;
+      --red-bar: #e05252;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      width: 360px;
-      margin: 0;
+      width: 286px;
       padding: 14px;
       font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
-      background: #0b0b10;
-      color: #f4f4f8;
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
     }
-    .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-    .logo { font-weight: 800; font-size: 16px; }
-    .badge { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: #191924; color: #94a3b8; border: 1px solid #2a2a38; }
-    .badge.ok { color: #22c55e; border-color: rgba(34,197,94,.4); }
-    .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
-    .kpi { background: #14141c; border: 1px solid #262635; border-radius: 12px; padding: 10px; }
-    .kpi .l { font-size: 11px; color: #8f8fa6; }
-    .kpi .v { font-size: 18px; font-weight: 800; margin-top: 3px; }
-    .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
-    .tab { flex: 1; background: #14141c; border: 1px solid #262635; color: #9393a8; border-radius: 8px; padding: 6px; font-size: 12px; font-weight: 600; cursor: pointer; }
-    .tab.active { background: #232333; color: #fff; border-color: #3f3f58; }
-    .row { background: #14141c; border: 1px solid #262635; border-radius: 11px; padding: 10px; margin-bottom: 8px; font-size: 12px; }
-    .row-h { display: flex; justify-content: space-between; align-items: center; font-weight: 700; margin-bottom: 4px; }
-    .muted { color: #8f8fa6; font-size: 11px; }
-    .btn { width: 100%; background: #ff5c35; color: #fff; border: none; border-radius: 10px; padding: 9px; font-weight: 700; font-size: 12px; cursor: pointer; margin-top: 6px; }
-    .btn.sec { background: #191924; border: 1px solid #2d2d40; }
-    input, select { width: 100%; box-sizing: border-box; background: #0e0e14; border: 1px solid #2a2a3a; color: #fff; border-radius: 8px; padding: 7px 9px; font-size: 12px; margin-bottom: 7px; }
+    .head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .head-r { display: flex; align-items: center; gap: 10px; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #52525b; }
+    .dot.on { background: var(--green); }
+    .icon-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      display: flex;
+      padding: 2px;
+    }
+    .icon-btn:hover { color: var(--text); }
+
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+    .hero-val {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+    .hero-sub {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .hero-sub b { color: var(--text); font-weight: 500; }
+    .hero-sub .bad { color: var(--red); }
+
+    .subs { display: flex; flex-direction: column; gap: 7px; margin-bottom: 10px; }
+    .sub-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 11px;
+    }
+    .sub-top {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin-bottom: 7px;
+    }
+    .ico {
+      width: 22px;
+      height: 22px;
+      border-radius: 5px;
+      background: #1c1c22;
+      border: 1px solid #282830;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .ico.higgsfield { background: rgba(224,82,82,0.18); border-color: rgba(224,82,82,0.35); color: #fca5a5; }
+    .ico.claude { background: rgba(232,138,90,0.12); border-color: rgba(232,138,90,0.28); color: #e88a5a; }
+    .sub-name { font-size: 13px; font-weight: 500; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sub-meta { font-size: 12px; font-variant-numeric: tabular-nums; display: flex; gap: 6px; }
+    .sub-meta .p { color: var(--muted); }
+    .sub-meta .p.bad { color: var(--red); }
+
+    .track { height: 3.5px; border-radius: 999px; background: #23232a; overflow: hidden; }
+    .fill { height: 100%; border-radius: 999px; background: #52525b; }
+    .fill.good { background: var(--green); }
+    .fill.bad { background: var(--red-bar); }
+
+    .add-btn {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 9px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .add-btn:hover { background: #1a1a20; }
+
+    .form { display: flex; flex-direction: column; gap: 8px; }
+    select, input {
+      width: 100%;
+      background: #0e0e12;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 9px;
+      font-size: 12px;
+      font-family: inherit;
+    }
     .hidden { display: none; }
-    a { color: #93c5fd; text-decoration: none; font-size: 11px; }
   </style>
 </head>
 <body>
-  <div class="top">
-    <div class="logo">🔥 UNBURN</div>
-    <span class="badge" id="daemonBadge">Standalone</span>
-  </div>
-
-  <div class="kpis">
-    <div class="kpi">
-      <div class="l">Monthly AI Plans</div>
-      <div class="v" id="kpiTotal">$0</div>
+  <div class="head">
+    <div class="brand">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="#f97316"><path d="M12.7 2.3c.2 3.1-1.6 5.2-3.4 7.1-1.9 2-3.8 4-3.8 7.1a6.5 6.5 0 0 0 13 0c0-3.8-2.4-6.9-3.9-9-.3 1.4-1.2 2.4-2.3 2.8.8-2.5.9-5.6.4-8z"/></svg>
+      <span>Unburn</span>
     </div>
-    <div class="kpi">
-      <div class="l">At Risk / Idle</div>
-      <div class="v" style="color:#ef4444" id="kpiWaste">$0</div>
+    <div class="head-r">
+      <span class="dot" id="daemonDot" title="Local daemon status"></span>
+      <button class="icon-btn" id="openDashBtn" title="Open Dashboard">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+      </button>
     </div>
   </div>
 
-  <div class="tabs">
-    <button class="tab active" data-t="audit">Audit</button>
-    <button class="tab" data-t="add">+ Add Sub</button>
-    <button class="tab" data-t="swap">⇄ Swap</button>
+  <div id="mainView">
+    <div class="hero">
+      <div class="hero-val" id="heroExtracted">$0.00</div>
+      <div class="hero-sub">Burn (30d) <b id="heroBurned">$0.00</b> · <span class="bad" id="heroPct">0%</span></div>
+    </div>
+
+    <div class="subs" id="subsList"></div>
+    <button class="add-btn" id="showAddBtn">+ Add</button>
   </div>
 
-  <div id="p-audit">
-    <div id="list"></div>
-    <button class="btn sec" id="openDashBtn">Open Full Dashboard & Auto-Burn →</button>
-  </div>
-
-  <div id="p-add" class="hidden">
+  <div id="addView" class="form hidden">
     <select id="presetSel">
-      <option value="higgsfield.ai|Higgsfield Plus ($59)|59|600|https://higgsfield.ai/pricing">Higgsfield Plus ($59)</option>
-      <option value="claude.ai|Claude Max ($200)|200|0|https://claude.ai/settings/billing">Claude Max ($200)</option>
-      <option value="chatgpt.com|ChatGPT Pro ($200)|200|0|https://chatgpt.com/#settings/Subscription">ChatGPT Pro ($200)</option>
-      <option value="cursor.com|Cursor Pro ($20)|20|0|https://www.cursor.com/settings">Cursor Pro ($20)</option>
-      <option value="app.runwayml.com|Runway Pro ($35)|35|2250|https://app.runwayml.com/settings/billing">Runway Pro ($35)</option>
-      <option value="app.klingai.com|Kling AI ($37)|37|3000|https://app.klingai.com/global/membership/membership-plan">Kling AI ($37)</option>
-      <option value="midjourney.com|Midjourney ($30)|30|15|https://www.midjourney.com/account">Midjourney ($30)</option>
-      <option value="elevenlabs.io|ElevenLabs ($22)|22|100000|https://elevenlabs.io/app/subscription">ElevenLabs ($22)</option>
-      <option value="perplexity.ai|Perplexity Pro ($20)|20|0|https://www.perplexity.ai/settings/account">Perplexity Pro ($20)</option>
+      <option value="higgsfield.ai|Higgsfield|59|600|https://higgsfield.ai/pricing">Higgsfield ($59)</option>
+      <option value="claude.ai|Claude Max|200|0|https://claude.ai/settings/billing">Claude Max ($200)</option>
+      <option value="app.runwayml.com|Runway Pro|35|2250|https://app.runwayml.com/settings/billing">Runway Pro ($35)</option>
+      <option value="chatgpt.com|ChatGPT Pro|200|0|https://chatgpt.com/#settings/Subscription">ChatGPT Pro ($200)</option>
+      <option value="cursor.com|Cursor Pro|20|0|https://www.cursor.com/settings">Cursor Pro ($20)</option>
+      <option value="app.klingai.com|Kling AI|37|3000|https://app.klingai.com/global/membership/membership-plan">Kling AI ($37)</option>
+      <option value="midjourney.com|Midjourney|30|15|https://www.midjourney.com/account">Midjourney ($30)</option>
+      <option value="elevenlabs.io|ElevenLabs|22|100000|https://elevenlabs.io/app/subscription">ElevenLabs ($22)</option>
     </select>
-    <input id="dayInput" type="number" min="1" max="28" value="1" placeholder="Renewal day of month (1-28)" />
-    <button class="btn" id="saveSubBtn">Save Subscription</button>
-  </div>
-
-  <div id="p-swap" class="hidden">
-    <div class="row">
-      <div class="row-h"><span>P2P Credit Exchange</span><span class="badge">Phase 2</span></div>
-      <div class="muted" style="line-height:1.45;">
-        Trade unused API credits directly with peers (e.g. OpenAI ↔ Higgsfield / Fal / Claude) inside this extension.
-        Zero credential custody — powered by Unburn local daemon & verifiable clearing.
-      </div>
-    </div>
-    <button class="btn sec" id="copyAuditBtn">📋 Copy My Burn Receipt for X</button>
+    <input id="dayInput" type="number" min="1" max="28" value="1" placeholder="Renewal day (1-28)" />
+    <button class="add-btn" id="saveSubBtn">Save</button>
+    <button class="add-btn" id="cancelAddBtn" style="color:var(--muted)">Cancel</button>
   </div>
 
   <script src="popup.js"></script>

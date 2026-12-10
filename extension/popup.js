@@ -1,131 +1,131 @@
 const LOCAL_API = "http://127.0.0.1:4242";
 const $ = (id) => document.getElementById(id);
 
-function daysUntil(day) {
-  const now = new Date();
-  const d = Math.max(1, Math.min(28, Number(day) || 1));
-  let next = new Date(now.getFullYear(), now.getMonth(), d, 23, 59, 59);
-  if (next.getTime() < now.getTime()) next = new Date(now.getFullYear(), now.getMonth() + 1, d, 23, 59, 59);
-  return Math.max(0, Math.ceil((next.getTime() - now.getTime()) / (24 * 60 * 60 * 1000)));
+function shortName(name) {
+  return String(name || "").replace(/\s*\(\$\d+[^)]*\)\s*$/, "").trim();
 }
 
-async function checkDaemon() {
+function iconHTML(providerOrDomain) {
+  const s = String(providerOrDomain || "").toLowerCase();
+  if (s.includes("higgsfield")) return `<div class="ico higgsfield">H</div>`;
+  if (s.includes("claude")) {
+    return `<div class="ico claude"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/></svg></div>`;
+  }
+  if (s.includes("runway")) return `<div class="ico">R</div>`;
+  if (s.includes("kling")) return `<div class="ico">K</div>`;
+  if (s.includes("cursor")) return `<div class="ico">C</div>`;
+  if (s.includes("chatgpt") || s.includes("openai")) return `<div class="ico">O</div>`;
+  return `<div class="ico">${(s[0] || "A").toUpperCase()}</div>`;
+}
+
+async function fetchDaemonOverview() {
   try {
     const res = await fetch(`${LOCAL_API}/api/overview`);
     if (res.ok) {
-      $("daemonBadge").textContent = "Go Daemon Connected";
-      $("daemonBadge").classList.add("ok");
+      $("daemonDot").classList.add("on");
       return await res.json();
     }
   } catch {}
   return null;
 }
 
+function renderCard(item) {
+  const pct = Math.min(100, Math.max(0, Math.round(item.pct)));
+  const isGood = pct >= 50;
+  const isBad = pct > 0 && pct < 35;
+  const fillCls = isGood ? "good" : isBad ? "bad" : "";
+  const pctCls = isBad ? "bad" : "";
+
+  return `
+  <div class="sub-card">
+    <div class="sub-top">
+      ${iconHTML(item.iconKey)}
+      <div class="sub-name">${shortName(item.name)}</div>
+      <div class="sub-meta">
+        <span>$${Math.round(item.monthlyUsd)}</span>
+        <span class="p ${pctCls}">${pct}%</span>
+      </div>
+    </div>
+    <div class="track"><div class="fill ${fillCls}" style="width:${pct}%"></div></div>
+  </div>`;
+}
+
 async function render() {
-  const daemonData = await checkDaemon();
+  const daemon = await fetchDaemonOverview();
+
+  if (daemon?.summary && Array.isArray(daemon.subscriptions)) {
+    $("heroExtracted").textContent = `$${daemon.summary.total_extracted_usd.toFixed(2)}`;
+    $("heroBurned").textContent = `$${daemon.summary.total_wasted_usd.toFixed(2)}`;
+    $("heroPct").textContent = `${daemon.summary.waste_pct}%`;
+
+    const top3 = daemon.subscriptions.slice(0, 3).map((s) => ({
+      iconKey: s.provider || s.name,
+      name: s.name,
+      monthlyUsd: s.monthly_usd,
+      pct: s.utilization_pct,
+    }));
+    $("subsList").innerHTML = top3.map(renderCard).join("");
+    return;
+  }
+
+  // Standalone fallback when local Go daemon is not running
   const data = await chrome.storage.local.get(["subs", "activity"]);
   const subs = data.subs || [
-    { id: "higgsfield", domain: "higgsfield.ai", name: "Higgsfield Plus ($59)", monthlyUsd: 59, monthlyCredits: 600, renewalDay: 15, manageUrl: "https://higgsfield.ai/pricing" },
-    { id: "claude", domain: "claude.ai", name: "Claude Max ($200)", monthlyUsd: 200, monthlyCredits: 0, renewalDay: 1, manageUrl: "https://claude.ai/settings/billing" },
+    { id: "higgsfield", domain: "higgsfield.ai", name: "Higgsfield", monthlyUsd: 59, monthlyCredits: 600, renewalDay: 15 },
+    { id: "claude", domain: "claude.ai", name: "Claude Max", monthlyUsd: 200, monthlyCredits: 0, renewalDay: 1 },
+    { id: "runway", domain: "app.runwayml.com", name: "Runway Pro", monthlyUsd: 35, monthlyCredits: 2250, renewalDay: 15 },
   ];
   const activity = data.activity || {};
 
   let total = 0;
-  let waste = 0;
+  let extracted = 0;
+  const rows = subs.map((s) => {
+    total += s.monthlyUsd;
+    const act = activity[s.domain] || {};
+    let used = ((act.activeSec30d || 0) / 3600) * 2.5;
+    if (act.detectedCredits != null && s.monthlyCredits > 0) {
+      used = Math.max(0, s.monthlyUsd * ((s.monthlyCredits - act.detectedCredits) / s.monthlyCredits));
+    }
+    extracted += Math.min(s.monthlyUsd, used);
+    const pct = s.monthlyUsd > 0 ? Math.min(100, Math.round((used / s.monthlyUsd) * 100)) : 0;
+    return { iconKey: s.domain, name: s.name, monthlyUsd: s.monthlyUsd, pct };
+  });
 
-  $("list").innerHTML = subs
-    .map((s) => {
-      total += s.monthlyUsd;
-      const act = activity[s.domain] || {};
-      const mins = Math.round((act.activeSec30d || 0) / 60);
-      const idleDays = act.lastSeenAt ? Math.floor((Date.now() - act.lastSeenAt) / (24 * 60 * 60 * 1000)) : null;
-
-      let estUsedUsd = (mins / 60) * 2.5;
-      if (act.detectedCredits !== null && act.detectedCredits !== undefined && s.monthlyCredits > 0) {
-        estUsedUsd = Math.max(0, s.monthlyUsd * ((s.monthlyCredits - act.detectedCredits) / s.monthlyCredits));
-      }
-      const subWaste = Math.max(0, s.monthlyUsd - estUsedUsd);
-      waste += subWaste;
-
-      const dLeft = daysUntil(s.renewalDay);
-      let burnDelta = "";
-      if (act.dailyCredits && act.detectedCredits !== null && act.detectedCredits !== undefined) {
-        const vals = Object.values(act.dailyCredits).filter((v) => typeof v === "number");
-        const peak = vals.length ? Math.max(...vals) : 0;
-        if (peak > act.detectedCredits) {
-          burnDelta = ` (-${Math.round(peak - act.detectedCredits)} burned)`;
-        }
-      }
-      const creditLabel = act.detectedCreditsRaw ? ` · Live: ${act.detectedCreditsRaw}${burnDelta}` : "";
-      const idleLabel = idleDays === null ? "not visited yet" : idleDays === 0 ? "active today" : `${idleDays}d idle`;
-
-      return `
-      <div class="row">
-        <div class="row-h">
-          <span>${s.name}</span>
-          <a href="${s.manageUrl}" target="_blank" rel="noreferrer">Manage →</a>
-        </div>
-        <div class="muted">
-          Renews in ${dLeft}d · ${mins}m active · ${idleLabel}${creditLabel}
-        </div>
-      </div>`;
-    })
-    .join("");
-
-  if (daemonData?.summary) {
-    $("kpiTotal").textContent = `$${daemonData.summary.total_monthly_usd.toFixed(0)}`;
-    $("kpiWaste").textContent = `$${daemonData.summary.total_wasted_usd.toFixed(0)}`;
-  } else {
-    $("kpiTotal").textContent = `$${total.toFixed(0)}`;
-    $("kpiWaste").textContent = `$${waste.toFixed(0)}`;
-  }
+  const burned = Math.max(0, total - extracted);
+  const wastePct = total > 0 ? Math.round((burned / total) * 100) : 0;
+  $("heroExtracted").textContent = `$${extracted.toFixed(2)}`;
+  $("heroBurned").textContent = `$${burned.toFixed(2)}`;
+  $("heroPct").textContent = `${wastePct}%`;
+  $("subsList").innerHTML = rows.slice(0, 3).map(renderCard).join("");
 }
 
-document.querySelectorAll(".tab").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
-    btn.classList.add("active");
-    const t = btn.dataset.t;
-    ["audit", "add", "swap"].forEach((k) => $("p-" + k).classList.toggle("hidden", k !== t));
-  });
+$("showAddBtn").addEventListener("click", () => {
+  $("mainView").classList.add("hidden");
+  $("addView").classList.remove("hidden");
 });
+$("cancelAddBtn").addEventListener("click", () => {
+  $("addView").classList.add("hidden");
+  $("mainView").classList.remove("hidden");
+});
+$("openDashBtn").addEventListener("click", () => chrome.tabs.create({ url: LOCAL_API }));
 
 $("saveSubBtn").addEventListener("click", async () => {
   const [domain, name, price, credits, manageUrl] = $("presetSel").value.split("|");
   const renewalDay = parseInt($("dayInput").value || "1", 10);
   const data = await chrome.storage.local.get(["subs"]);
   const subs = data.subs || [];
-  subs.push({
-    id: "sub_" + Date.now(),
-    domain,
-    name,
-    monthlyUsd: Number(price),
-    monthlyCredits: Number(credits),
-    renewalDay,
-    manageUrl,
-  });
+  subs.push({ id: "sub_" + Date.now(), domain, name, monthlyUsd: Number(price), monthlyCredits: Number(credits), renewalDay, manageUrl });
   await chrome.storage.local.set({ subs });
 
-  // Also sync new subscription to local Go daemon if running
   fetch(`${LOCAL_API}/api/subscriptions`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name, domain, monthly_usd: Number(price), monthly_credits: Number(credits), renewal_day: renewalDay, manage_url: manageUrl }),
   }).catch(() => {});
 
-  document.querySelector('[data-t="audit"]').click();
+  $("addView").classList.add("hidden");
+  $("mainView").classList.remove("hidden");
   render();
-});
-
-$("openDashBtn").addEventListener("click", () => {
-  chrome.tabs.create({ url: LOCAL_API });
-});
-
-$("copyAuditBtn").addEventListener("click", async () => {
-  const txt = `My AI Subscription Audit (via Unburn):\n• Monthly plans: ${$("kpiTotal").textContent}/mo\n• At risk / burning: ${$("kpiWaste").textContent}\nStop burning paid AI quotas -> github.com/ArturInspector/unburn`;
-  await navigator.clipboard.writeText(txt);
-  $("copyAuditBtn").textContent = "✅ Copied!";
-  setTimeout(() => ($("copyAuditBtn").textContent = "📋 Copy My Burn Receipt for X"), 1800);
 });
 
 render();
