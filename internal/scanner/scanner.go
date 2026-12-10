@@ -9,9 +9,24 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/ArturInspector/unburn/internal/pricing"
+)
+
+type cachedFileParse struct {
+	modUnix int64
+	size    int64
+	records []usageRecord
+	dedup   int
+	rlHits  int
+	liveQ   *LiveQuota
+}
+
+var (
+	fileCacheMu sync.Mutex
+	fileCache   = make(map[string]cachedFileParse)
 )
 
 const (
@@ -297,18 +312,47 @@ func ScanLocalLogs(opts Options) Result {
 	return res
 }
 
-// --- Claude Code Parser (with message.id:requestId deduplication & rate-limit detection) ---
-
 func parseClaudeFile(path string, cutoff time.Time, ps *parseStats, seen map[string]int) {
 	info, err := os.Stat(path)
 	if err != nil || info.ModTime().Before(cutoff) {
 		return
 	}
+
+	fileCacheMu.Lock()
+	cached, ok := fileCache[path]
+	fileCacheMu.Unlock()
+	if ok && cached.size == info.Size() && cached.modUnix == info.ModTime().UnixNano() {
+		ps.dedupSkipped += cached.dedup
+		ps.rateLimitHits += cached.rlHits
+		for _, rec := range cached.records {
+			if rec.ts.Before(cutoff) {
+				continue
+			}
+			if rec.dedupKey != "" {
+				if prevIdx, exists := seen[rec.dedupKey]; exists {
+					ps.dedupSkipped++
+					if rec.output > ps.records[prevIdx].output || rec.costUSD > ps.records[prevIdx].costUSD {
+						ps.records[prevIdx] = rec
+					}
+					continue
+				}
+				seen[rec.dedupKey] = len(ps.records)
+			}
+			ps.records = append(ps.records, rec)
+		}
+		return
+	}
+
 	f, err := os.Open(path)
 	if err != nil {
 		return
 	}
 	defer f.Close()
+
+	var localRecs []usageRecord
+	localSeen := make(map[string]int)
+	localDedup := 0
+	localRL := 0
 
 	sc := newLineScanner(f)
 	for sc.Scan() {
@@ -317,7 +361,10 @@ func parseClaudeFile(path string, cutoff time.Time, ps *parseStats, seen map[str
 			continue
 		}
 		if strings.Contains(line, "rate_limit") || strings.Contains(line, "usage limit reached") {
-			ps.rateLimitHits++
+			localRL++
+		}
+		if !strings.Contains(line, "\"usage\"") {
+			continue
 		}
 		var obj map[string]any
 		if json.Unmarshal([]byte(line), &obj) != nil {
@@ -344,10 +391,6 @@ func parseClaudeFile(path string, cutoff time.Time, ps *parseStats, seen map[str
 		}
 
 		ts := extractTimestamp(obj, info.ModTime())
-		if ts.Before(cutoff) {
-			continue
-		}
-
 		model := "claude-sonnet-4"
 		if msg != nil {
 			if m, ok := msg["model"].(string); ok && m != "" {
@@ -372,7 +415,6 @@ func parseClaudeFile(path string, cutoff time.Time, ps *parseStats, seen map[str
 			cacheSavingsUSD: pricing.EstimateCacheSavingsUSD(model, cacheRead),
 		}
 
-		// Deduplicate streaming/retry duplicates via message.id + requestId (ccusage standard)
 		msgID := ""
 		if msg != nil {
 			msgID, _ = msg["id"].(string)
@@ -385,28 +427,70 @@ func parseClaudeFile(path string, cutoff time.Time, ps *parseStats, seen map[str
 		if msgID != "" || reqID != "" {
 			key := msgID + ":" + reqID
 			rec.dedupKey = key
-			if prevIdx, exists := seen[key]; exists {
+			if prevIdx, exists := localSeen[key]; exists {
+				localDedup++
+				if rec.output > localRecs[prevIdx].output || rec.costUSD > localRecs[prevIdx].costUSD {
+					localRecs[prevIdx] = rec
+				}
+				continue
+			}
+			localSeen[key] = len(localRecs)
+		}
+		localRecs = append(localRecs, rec)
+	}
+
+	fileCacheMu.Lock()
+	fileCache[path] = cachedFileParse{
+		modUnix: info.ModTime().UnixNano(),
+		size:    info.Size(),
+		records: localRecs,
+		dedup:   localDedup,
+		rlHits:  localRL,
+	}
+	fileCacheMu.Unlock()
+
+	ps.dedupSkipped += localDedup
+	ps.rateLimitHits += localRL
+	for _, rec := range localRecs {
+		if rec.ts.Before(cutoff) {
+			continue
+		}
+		if rec.dedupKey != "" {
+			if prevIdx, exists := seen[rec.dedupKey]; exists {
 				ps.dedupSkipped++
-				// Replace only if the later streaming chunk carries strictly more output tokens
 				if rec.output > ps.records[prevIdx].output || rec.costUSD > ps.records[prevIdx].costUSD {
 					ps.records[prevIdx] = rec
 				}
 				continue
 			}
-			seen[key] = len(ps.records)
+			seen[rec.dedupKey] = len(ps.records)
 		}
-
 		ps.records = append(ps.records, rec)
 	}
 }
-
-// --- OpenAI Codex CLI Parser (stateful turn_context model + cumulative token_count delta) ---
 
 func parseCodexFile(path string, cutoff time.Time, ps *parseStats) {
 	info, err := os.Stat(path)
 	if err != nil || info.ModTime().Before(cutoff) {
 		return
 	}
+
+	fileCacheMu.Lock()
+	cached, ok := fileCache[path]
+	fileCacheMu.Unlock()
+	if ok && cached.size == info.Size() && cached.modUnix == info.ModTime().UnixNano() {
+		if cached.liveQ != nil && (ps.liveQuota == nil || cached.liveQ.ObservedAt >= ps.liveQuota.ObservedAt) {
+			q := *cached.liveQ
+			ps.liveQuota = &q
+		}
+		for _, rec := range cached.records {
+			if !rec.ts.Before(cutoff) {
+				ps.records = append(ps.records, rec)
+			}
+		}
+		return
+	}
+
 	f, err := os.Open(path)
 	if err != nil {
 		return
@@ -415,11 +499,16 @@ func parseCodexFile(path string, cutoff time.Time, ps *parseStats) {
 
 	currentModel := "codex"
 	var prevCumIn, prevCumOut, prevCumCached int64
+	var localRecs []usageRecord
+	var localLQ *LiveQuota
 
 	sc := newLineScanner(f)
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
 		if len(line) < 2 || line[0] != '{' {
+			continue
+		}
+		if !strings.Contains(line, "token_count") && !strings.Contains(line, "turn_context") && !strings.Contains(line, "session_meta") && !strings.Contains(line, "\"usage\"") {
 			continue
 		}
 		var obj map[string]any
@@ -430,7 +519,6 @@ func parseCodexFile(path string, cutoff time.Time, ps *parseStats) {
 		evType, _ := obj["type"].(string)
 		payload, _ := obj["payload"].(map[string]any)
 
-		// Track active model from turn_context or session_meta
 		if evType == "turn_context" || evType == "session_meta" {
 			if payload != nil {
 				if m, ok := payload["model"].(string); ok && m != "" {
@@ -443,7 +531,6 @@ func parseCodexFile(path string, cutoff time.Time, ps *parseStats) {
 			continue
 		}
 
-		// Handle event_msg token_count or direct usage objects
 		var inTok, outTok, cacheRead int64
 		var found bool
 
@@ -456,8 +543,8 @@ func parseCodexFile(path string, cutoff time.Time, ps *parseStats) {
 						winMin := int(asInt64(prim["window_minutes"]))
 						resetsAt := asInt64(prim["resets_at"])
 						planType, _ := rl["plan_type"].(string)
-						if ps.liveQuota == nil || tsRL >= ps.liveQuota.ObservedAt {
-							ps.liveQuota = &LiveQuota{
+						if localLQ == nil || tsRL >= localLQ.ObservedAt {
+							localLQ = &LiveQuota{
 								UsedPercent:   usedPct,
 								WindowMinutes: winMin,
 								ResetsAtUnix:  resetsAt,
@@ -477,7 +564,6 @@ func parseCodexFile(path string, cutoff time.Time, ps *parseStats) {
 						dOut := cumOut - prevCumOut
 						dCached := cumCached - prevCumCached
 						if dIn > 0 || dOut > 0 || dCached > 0 {
-							// Non-cached input is input minus cached (if cached <= input)
 							if dCached > 0 && dIn >= dCached {
 								dIn -= dCached
 							}
@@ -510,11 +596,7 @@ func parseCodexFile(path string, cutoff time.Time, ps *parseStats) {
 			continue
 		}
 		ts := extractTimestamp(obj, info.ModTime())
-		if ts.Before(cutoff) {
-			continue
-		}
-
-		ps.records = append(ps.records, usageRecord{
+		localRecs = append(localRecs, usageRecord{
 			source:          "codex",
 			model:           currentModel,
 			ts:              ts,
@@ -524,6 +606,25 @@ func parseCodexFile(path string, cutoff time.Time, ps *parseStats) {
 			costUSD:         pricing.EstimateCostUSD(currentModel, inTok, outTok, cacheRead, 0),
 			cacheSavingsUSD: pricing.EstimateCacheSavingsUSD(currentModel, cacheRead),
 		})
+	}
+
+	fileCacheMu.Lock()
+	fileCache[path] = cachedFileParse{
+		modUnix: info.ModTime().UnixNano(),
+		size:    info.Size(),
+		records: localRecs,
+		liveQ:   localLQ,
+	}
+	fileCacheMu.Unlock()
+
+	if localLQ != nil && (ps.liveQuota == nil || localLQ.ObservedAt >= ps.liveQuota.ObservedAt) {
+		q := *localLQ
+		ps.liveQuota = &q
+	}
+	for _, rec := range localRecs {
+		if !rec.ts.Before(cutoff) {
+			ps.records = append(ps.records, rec)
+		}
 	}
 }
 

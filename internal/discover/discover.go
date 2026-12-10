@@ -86,10 +86,14 @@ func LocalDisk(homeDir string, scan scanner.Result) []DetectedTool {
 		plan := "ChatGPT Plus"
 		if cs, ok := scan.BySource["codex"]; ok {
 			if cs.LiveQuota != nil && cs.LiveQuota.PlanType != "" {
-				if cs.LiveQuota.PlanType == "pro" {
+				switch cs.LiveQuota.PlanType {
+				case "free":
+					presetID = "chatgpt-free"
+					plan = "Codex Free"
+				case "pro":
 					presetID = "chatgpt-pro"
 					plan = "ChatGPT Pro"
-				} else if cs.LiveQuota.PlanType == "plus" {
+				case "plus":
 					presetID = "chatgpt-plus"
 					plan = "ChatGPT Plus"
 				}

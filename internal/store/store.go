@@ -291,6 +291,50 @@ func (s *Store) AddSubscription(in AddSubscriptionInput) (Subscription, error) {
 	return sub, nil
 }
 
+type UpdateSubscriptionInput struct {
+	Name           *string  `json:"name,omitempty"`
+	MonthlyUSD     *float64 `json:"monthly_usd,omitempty"`
+	RenewalDay     *int     `json:"renewal_day,omitempty"`
+	Domain         *string  `json:"domain,omitempty"`
+	MonthlyCredits *float64 `json:"monthly_credits,omitempty"`
+}
+
+func (s *Store) UpdateSubscription(id string, in UpdateSubscriptionInput) (Subscription, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.state.Subscriptions {
+		sub := &s.state.Subscriptions[i]
+		if sub.ID != id {
+			continue
+		}
+		if in.Name != nil && strings.TrimSpace(*in.Name) != "" {
+			sub.Name = strings.TrimSpace(*in.Name)
+		}
+		if in.MonthlyUSD != nil && *in.MonthlyUSD >= 0 {
+			sub.MonthlyUSD = *in.MonthlyUSD
+		}
+		if in.RenewalDay != nil && *in.RenewalDay >= 1 && *in.RenewalDay <= 31 {
+			sub.RenewalDay = *in.RenewalDay
+		}
+		if in.Domain != nil {
+			d := cleanDomain(*in.Domain)
+			if d != "" {
+				sub.Domains = []string{d}
+			}
+		}
+		if in.MonthlyCredits != nil && *in.MonthlyCredits >= 0 {
+			sub.MonthlyCredits = *in.MonthlyCredits
+		}
+		sub.AutoDetected = false
+		sub.DetectionSource = "manual"
+		if err := s.saveLocked(); err != nil {
+			return Subscription{}, true, err
+		}
+		return *sub, true, nil
+	}
+	return Subscription{}, false, nil
+}
+
 func (s *Store) DeleteSubscription(id string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -341,11 +385,9 @@ type DiscoverInput struct {
 	Force           bool     `json:"force,omitempty"`
 }
 
-// UpsertDiscovered adds a newly discovered paid AI subscription or updates plan/renewal metadata
-// on an existing one without duplicating or overriding manually customized plans.
 func (s *Store) UpsertDiscovered(in DiscoverInput) (Subscription, bool, error) {
 	planLow := strings.ToLower(strings.TrimSpace(in.DetectedPlan))
-	if planLow == "free" || planLow == "hobby" || planLow == "free plan" {
+	if in.PresetID == "" && (planLow == "free" || planLow == "hobby" || planLow == "free plan") {
 		return Subscription{}, false, nil
 	}
 
@@ -415,7 +457,7 @@ func (s *Store) UpsertDiscovered(in DiscoverInput) (Subscription, bool, error) {
 				sub.MonthlyCredits = in.MonthlyCredits
 				changed = true
 			}
-			if in.RenewalDay >= 1 && in.RenewalDay <= 28 && sub.RenewalDay != in.RenewalDay {
+			if in.RenewalDay >= 1 && in.RenewalDay <= 31 && sub.RenewalDay != in.RenewalDay {
 				sub.RenewalDay = in.RenewalDay
 				changed = true
 			}
@@ -945,10 +987,17 @@ func (s *Store) CheckAutoBurnTriggers(scan scanner.Result, now time.Time) []stri
 }
 
 func daysUntilRenewal(renewalDay int, now time.Time) int {
-	day := clampInt(renewalDay, 1, 28)
-	next := time.Date(now.Year(), now.Month(), day, 23, 59, 59, 0, now.Location())
+	day := clampInt(renewalDay, 1, 31)
+	clampToMonth := func(y int, m time.Month, d int) time.Time {
+		lastDay := time.Date(y, m+1, 0, 0, 0, 0, 0, now.Location()).Day()
+		if d > lastDay {
+			d = lastDay
+		}
+		return time.Date(y, m, d, 23, 59, 59, 0, now.Location())
+	}
+	next := clampToMonth(now.Year(), now.Month(), day)
 	if next.Before(now) {
-		next = time.Date(now.Year(), now.Month()+1, day, 23, 59, 59, 0, now.Location())
+		next = clampToMonth(now.Year(), now.Month()+1, day)
 	}
 	days := int(math.Ceil(next.Sub(now).Hours() / 24.0))
 	if days < 0 {

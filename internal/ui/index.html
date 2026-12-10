@@ -573,7 +573,6 @@
             <div class="seg" id="rangeSeg">
               <button class="seg-btn" data-range="7" onclick="setRange(7)">7D</button>
               <button class="seg-btn active" data-range="30" onclick="setRange(30)">30D</button>
-              <button class="seg-btn" data-range="90" onclick="setRange(90)">90D</button>
             </div>
           </div>
         </div>
@@ -581,7 +580,7 @@
         <div class="kpi-grid">
           <div class="kpi highlight">
             <div class="kpi-val" id="kUsed">$0.00</div>
-            <div class="kpi-label" id="kUsedLbl">Used (30d)</div>
+            <div class="kpi-label" id="kUsedLbl">Used (Active)</div>
           </div>
           <div class="kpi">
             <div class="kpi-val" id="kWasted">$0.00</div>
@@ -593,7 +592,7 @@
           </div>
           <div class="kpi">
             <div class="kpi-val" id="kCli">$0.00</div>
-            <div class="kpi-label">Local CLI</div>
+            <div class="kpi-label" id="kCliLbl">Local CLI (30D)</div>
           </div>
         </div>
 
@@ -623,7 +622,6 @@
         <div class="sub-list" id="fullSubList"></div>
       </section>
 
-      <!-- CLI USAGE -->
       <section id="view-cli" class="view">
         <div class="page-head">
           <h1 class="page-title">CLI Usage</h1>
@@ -632,7 +630,9 @@
             <button class="btn primary" onclick="copyShare()">Copy Audit</button>
           </div>
         </div>
-        <div class="panel" id="cliPanel"></div>
+        <div class="panel" id="cliSummaryPanel"></div>
+        <div class="section-head"><div class="section-title" style="font-size:12px">Providers</div></div>
+        <div class="panel" id="cliProvidersPanel"></div>
       </section>
 
       <!-- AUTO-BURN -->
@@ -717,7 +717,6 @@
           <div class="panel" style="margin-bottom:0">
             <div class="section-head">
               <div class="section-title" style="font-size:12px">Connected Peers</div>
-              <button class="btn" style="padding:5px 10px" onclick="openPeerModal()">+ Connect</button>
             </div>
             <div id="swPeers"></div>
           </div>
@@ -760,11 +759,10 @@
     </main>
   </div>
 
-  <!-- Add Subscription Modal -->
   <div class="modal-bg" id="subModal" onclick="if(event.target===this)closeSubModal()">
     <div class="modal">
-      <h3>Add Subscription</h3>
-      <div class="field">
+      <h3 id="subModalTitle">Add Subscription</h3>
+      <div class="field" id="presetField">
         <label>Preset</label>
         <select id="presetSelect" onchange="applyPreset()"></select>
       </div>
@@ -775,11 +773,11 @@
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <div class="field">
           <label>Price ($/mo)</label>
-          <input id="subPrice" type="number" step="1" />
+          <input id="subPrice" type="number" min="0" step="1" />
         </div>
         <div class="field">
-          <label>Renewal Day (1–28)</label>
-          <input id="subDay" type="number" min="1" max="28" value="1" />
+          <label>Renewal Day (1–31)</label>
+          <input id="subDay" type="number" min="1" max="31" value="1" />
         </div>
       </div>
       <div class="field">
@@ -788,7 +786,7 @@
       </div>
       <div class="modal-actions">
         <button class="btn" onclick="closeSubModal()">Cancel</button>
-        <button class="btn primary" onclick="addSub()">Save</button>
+        <button class="btn primary" onclick="saveSub()">Save</button>
       </div>
     </div>
   </div>
@@ -880,13 +878,17 @@
 
   <script>
     const MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+    const numFmt2 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const numFmt0 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
     let state = null;
     let openMenuId = null;
+    let editingSubId = null;
     let activeRange = 30;
 
     const $ = id => document.getElementById(id);
-    const fmtUSD = n => '$' + Number(n || 0).toFixed(2);
-    const fmtIntUSD = n => '$' + Math.round(Number(n || 0));
+    const fmtUSD = n => '$' + numFmt2.format(Number(n || 0));
+    const fmtIntUSD = n => '$' + numFmt0.format(Math.round(Number(n || 0)));
+    const fmtInt = n => numFmt0.format(Math.round(Number(n || 0)));
 
     function fmtShortDate(iso) {
       if (!iso || iso.length < 10) return '';
@@ -941,14 +943,15 @@
       el.innerHTML = subs.map(s => {
         const pct = Math.max(0, Math.min(100, Number(s.utilization_pct || 0)));
         const fillCls = pct === 0 ? 'fill zero' : 'fill';
-        const renewLabel = s.days_until_renewal === 1 ? 'RENEWS IN 1 DAY' : `RENEWS IN ${s.days_until_renewal} DAYS`;
+        const renewLabel = s.days_until_renewal === 1 ? 'RESETS IN 1 DAY' : `RESETS IN ${s.days_until_renewal} DAYS`;
+        const estTag = s.auto_detected ? `<span class="beta-tag" style="margin-left:6px">EST</span>` : '';
         const extra = detailed ? `<div style="margin-top:4px">${badgeForVerdict(s.verdict)}</div>` : '';
         return `
           <div class="sub-row">
             <div class="sub-id">
               ${providerIcon(s)}
               <div style="min-width:0">
-                <div class="sub-name">${cleanName(s.name)}</div>
+                <div class="sub-name">${cleanName(s.name)}${estTag}</div>
                 ${extra}
               </div>
             </div>
@@ -960,6 +963,7 @@
             <div>
               <button class="kebab-btn" onclick="toggleMenu(event, '${s.id}')" title="Actions">⋮</button>
               <div class="menu ${openMenuId === s.id ? 'open' : ''}" id="menu-${s.id}">
+                <button class="menu-item" onclick="openEditSub('${s.id}')">Edit Plan / Price</button>
                 ${s.manage_url ? `<a class="menu-item" href="${s.manage_url}" target="_blank" rel="noreferrer">Manage Billing</a>` : ''}
                 <button class="menu-item danger" onclick="deleteSub('${s.id}')">Remove</button>
               </div>
@@ -970,33 +974,38 @@
     }
 
     function renderChart(days) {
-      const list = (days || []).slice(-14);
+      const count = activeRange === 7 ? 7 : 14;
+      const list = (days || []).slice(-count);
       const max = Math.max(1, ...list.map(d => Number(d.cost_usd || 0)));
       const avg = list.reduce((a, d) => a + Number(d.cost_usd || 0), 0) / Math.max(1, list.length);
+      $('dailyBars').style.gridTemplateColumns = `repeat(${list.length || 1}, minmax(0, 1fr))`;
+      $('dailyLabels').style.gridTemplateColumns = `repeat(${list.length || 1}, minmax(0, 1fr))`;
       $('dailyBars').innerHTML = list.map(d => {
         const val = Number(d.cost_usd || 0);
         const h = val > 0 ? Math.max(10, Math.round((val / max) * 92)) : 6;
         const isHot = val > 0 && val >= avg * 0.85;
-        return `<div class="bar-col" title="${d.date}: ${fmtUSD(val)}"><div class="bar ${isHot ? 'hot' : ''}" style="height:${h}px"></div></div>`;
+        return `<div class="bar-col" title="${d.date}: ${fmtUSD(val)} (${fmtInt(d.requests)} reqs)"><div class="bar ${isHot ? 'hot' : ''}" style="height:${h}px"></div></div>`;
       }).join('');
       $('dailyLabels').innerHTML = list.map((d, i) => {
-        const lbl = i % 2 === 0 ? fmtShortDate(d.date) : '';
+        const show = count === 7 || i % 2 === 0;
+        const lbl = show ? fmtShortDate(d.date) : '';
         return `<div class="bar-lbl">${lbl}</div>`;
       }).join('');
     }
 
     function render() {
       const s = state.summary;
-      const mult = activeRange === 7 ? 0.25 : (activeRange === 90 ? 3 : 1);
-      const usedVal = activeRange === 30 ? s.total_extracted_usd : s.total_extracted_usd * mult;
-      const wastedVal = activeRange === 30 ? s.total_wasted_usd : s.total_wasted_usd * mult;
+      const sources = Object.values(state.scan.by_source || {});
+      const cli7d = sources.reduce((acc, src) => acc + Number(src.window_7d?.cost_usd || 0), 0);
+      const cliShown = activeRange === 7 ? cli7d : state.scan.total_api_equiv_30d_usd;
 
-      $('kUsed').textContent = fmtUSD(usedVal);
-      $('kUsedLbl').textContent = `USED (${activeRange}D)`;
-      $('kWasted').textContent = fmtUSD(wastedVal);
+      $('kUsed').textContent = fmtUSD(s.total_extracted_usd);
+      $('kUsedLbl').textContent = 'USED (ACTIVE)';
+      $('kWasted').textContent = fmtUSD(s.total_wasted_usd);
       $('kWastePct').textContent = `${s.waste_pct}%`;
       $('kMonthly').textContent = fmtIntUSD(s.total_monthly_usd);
-      $('kCli').textContent = fmtUSD(state.scan.total_api_equiv_30d_usd);
+      $('kCli').textContent = fmtUSD(cliShown);
+      $('kCliLbl').textContent = `LOCAL CLI (${activeRange}D)`;
       $('subCount').textContent = state.subscriptions.length;
 
       // Render SWAP Desk
@@ -1058,19 +1067,18 @@
       renderSubRows('dashSubList', state.subscriptions, false);
       renderSubRows('fullSubList', state.subscriptions, true);
 
-      // CLI Usage view
-      const sources = Object.values(state.scan.by_source || {});
-      $('cliPanel').innerHTML = `
-        <div class="kv-row"><span class="k">API-Equivalent (30d)</span><span class="v">${fmtUSD(state.scan.total_api_equiv_30d_usd)}</span></div>
+      const srcList = Object.values(state.scan.by_source || {});
+      $('cliSummaryPanel').innerHTML = `
+        <div class="kv-row"><span class="k">API-Equivalent (30D)</span><span class="v">${fmtUSD(state.scan.total_api_equiv_30d_usd)}</span></div>
         <div class="kv-row"><span class="k">Prompt Cache Saved</span><span class="v" style="color:var(--green)">${fmtUSD(state.scan.total_cache_savings_30d_usd)}</span></div>
-        <div class="kv-row"><span class="k">Deduplicated Lines</span><span class="v">${state.scan.total_deduplicated_lines || 0}</span></div>
-        ${sources.map(src => `
-          <div class="kv-row">
-            <span class="k">${src.source} · ${src.window_30d.requests} reqs</span>
-            <span class="v">${fmtUSD(src.window_30d.cost_usd)}${src.window_5h.remaining_min != null ? ` · 5h reset ${src.window_5h.remaining_min}m` : ''}</span>
-          </div>
-        `).join('')}
+        <div class="kv-row"><span class="k">Deduplicated Lines</span><span class="v">${fmtInt(state.scan.total_deduplicated_lines || 0)}</span></div>
       `;
+      $('cliProvidersPanel').innerHTML = srcList.map(src => `
+        <div class="kv-row">
+          <span class="k">${src.source} · ${fmtInt(src.window_30d.requests)} reqs (7d: ${fmtUSD(src.window_7d.cost_usd)})</span>
+          <span class="v">${fmtUSD(src.window_30d.cost_usd)}${src.live_quota ? ` · quota ${Math.round(src.live_quota.used_percent)}% (${src.live_quota.plan_type || 'active'})` : ''}</span>
+        </div>
+      `).join('');
 
       // Auto-Burn Queue view
       const q = state.queue || [];
@@ -1114,8 +1122,30 @@
     }
     document.addEventListener('click', closeMenus);
 
-    function openSubModal() { $('subModal').classList.add('open'); }
-    function closeSubModal() { $('subModal').classList.remove('open'); }
+    function openSubModal() {
+      editingSubId = null;
+      $('subModalTitle').textContent = 'Add Subscription';
+      $('presetField').style.display = 'block';
+      applyPreset();
+      $('subModal').classList.add('open');
+    }
+    function openEditSub(id) {
+      openMenuId = null;
+      const sub = (state?.subscriptions || []).find(x => x.id === id);
+      if (!sub) return;
+      editingSubId = id;
+      $('subModalTitle').textContent = 'Edit Subscription';
+      $('presetField').style.display = 'none';
+      $('subName').value = cleanName(sub.name);
+      $('subPrice').value = sub.monthly_usd;
+      $('subDay').value = sub.renewal_day || 1;
+      $('subDomain').value = (sub.domains || [])[0] || '';
+      $('subModal').classList.add('open');
+    }
+    function closeSubModal() {
+      editingSubId = null;
+      $('subModal').classList.remove('open');
+    }
     function openTaskModal() { $('taskModal').classList.add('open'); }
     function closeTaskModal() { $('taskModal').classList.remove('open'); }
     function openOfferModal() { $('offerModal').classList.add('open'); }
@@ -1218,9 +1248,14 @@
     async function exportSettlement() {
       const r = await fetch('/api/swap/settlement');
       const d = await r.json();
-      const out = $('swOut');
-      out.style.display = 'block';
-      out.textContent = JSON.stringify(d, null, 2);
+      const text = JSON.stringify(d, null, 2);
+      const blob = new Blob([text], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'unburn-settlement-base.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+      try { await navigator.clipboard.writeText(text); } catch {}
     }
 
     function applyPreset() {
@@ -1232,18 +1267,31 @@
       $('subDomain').value = (p.domains || [])[0] || '';
     }
 
-    async function addSub() {
-      await fetch('/api/subscriptions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          preset_id: $('presetSelect').value,
-          name: $('subName').value,
-          monthly_usd: Number($('subPrice').value),
-          renewal_day: Number($('subDay').value || 1),
-          domain: $('subDomain').value
-        })
-      });
+    async function saveSub() {
+      if (editingSubId) {
+        await fetch('/api/subscriptions/' + editingSubId, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: $('subName').value,
+            monthly_usd: Number($('subPrice').value),
+            renewal_day: Number($('subDay').value || 1),
+            domain: $('subDomain').value
+          })
+        });
+      } else {
+        await fetch('/api/subscriptions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            preset_id: $('presetSelect').value,
+            name: $('subName').value,
+            monthly_usd: Number($('subPrice').value),
+            renewal_day: Number($('subDay').value || 1),
+            domain: $('subDomain').value
+          })
+        });
+      }
       closeSubModal();
       refresh();
     }

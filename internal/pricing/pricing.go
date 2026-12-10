@@ -26,7 +26,8 @@ type Preset struct {
 }
 
 var modelRates = []ModelRate{
-	{Match: "claude-opus", Input: 15.0, Output: 75.0, CacheRead: 1.5, CacheWrite: 18.75},
+	{Match: "claude-opus-4", Input: 15.0, Output: 75.0, CacheRead: 1.5, CacheWrite: 18.75},
+	{Match: "claude-opus", Input: 5.0, Output: 25.0, CacheRead: 0.5, CacheWrite: 6.25},
 	{Match: "claude-sonnet", Input: 3.0, Output: 15.0, CacheRead: 0.3, CacheWrite: 3.75},
 	{Match: "claude-fable", Input: 3.0, Output: 15.0, CacheRead: 0.3, CacheWrite: 3.75},
 	{Match: "claude-3-7-sonnet", Input: 3.0, Output: 15.0, CacheRead: 0.3, CacheWrite: 3.75},
@@ -117,6 +118,11 @@ var Presets = []Preset{
 		ID: "chatgpt-plus", Name: "ChatGPT Plus ($20)", Provider: "openai", Category: "chat",
 		MonthlyUSD: 20, CLISource: "codex", Domains: []string{"chatgpt.com"}, ManageURL: "https://chatgpt.com/#settings/Subscription",
 		EstimatedWindowBudgetUSD: 5,
+	},
+	{
+		ID: "chatgpt-free", Name: "Codex Free ($0)", Provider: "openai", Category: "chat",
+		MonthlyUSD: 0, CLISource: "codex", Domains: []string{"chatgpt.com"}, ManageURL: "https://chatgpt.com/#settings/Subscription",
+		EstimatedWindowBudgetUSD: 2,
 	},
 	{
 		ID: "gemini-ai-pro", Name: "Google AI Pro ($20)", Provider: "gemini", Category: "coding",

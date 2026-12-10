@@ -312,11 +312,30 @@ func (s *Server) Handler() http.Handler {
 	})
 
 	mux.HandleFunc("/api/subscriptions/", func(w http.ResponseWriter, r *http.Request) {
+		id := strings.TrimPrefix(r.URL.Path, "/api/subscriptions/")
+		if r.Method == http.MethodPut || r.Method == http.MethodPatch {
+			var in store.UpdateSubscriptionInput
+			if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
+				return
+			}
+			sub, found, err := s.Store.UpdateSubscription(id, in)
+			if err != nil {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+				return
+			}
+			if !found {
+				writeJSON(w, http.StatusNotFound, map[string]string{"error": "subscription not found"})
+				return
+			}
+			s.broadcastOverview()
+			writeJSON(w, http.StatusOK, sub)
+			return
+		}
 		if r.Method != http.MethodDelete {
 			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
 			return
 		}
-		id := strings.TrimPrefix(r.URL.Path, "/api/subscriptions/")
 		if !s.Store.DeleteSubscription(id) {
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": "subscription not found"})
 			return
@@ -610,7 +629,7 @@ func (s *Server) Handler() http.Handler {
 func withCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Unburn-Route")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
