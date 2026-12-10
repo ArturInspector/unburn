@@ -158,6 +158,11 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/mini" {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write(ui.MiniHTML)
+			return
+		}
 		if r.URL.Path != "/" {
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
 			return

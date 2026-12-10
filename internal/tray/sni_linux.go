@@ -40,7 +40,7 @@ type sniItem struct {
 }
 
 func (s *sniItem) Activate(x, y int32) *dbus.Error {
-	openURL(s.url)
+	openMiniWindow(s.url + "/mini")
 	return nil
 }
 
@@ -102,6 +102,10 @@ func (m *dbusMenu) GetLayout(parentId int32, recursionDepth int32, propertyNames
 			Props: map[string]dbus.Variant{"type": dbus.MakeVariant("separator")},
 		}),
 		dbus.MakeVariant(menuLayout{
+			ID:    99,
+			Props: map[string]dbus.Variant{"label": dbus.MakeVariant("OPEN MINI WIDGET")},
+		}),
+		dbus.MakeVariant(menuLayout{
 			ID:    100,
 			Props: map[string]dbus.Variant{"label": dbus.MakeVariant("OPEN DASHBOARD ↗")},
 		}),
@@ -135,6 +139,8 @@ func (m *dbusMenu) Event(id int32, eventId string, data dbus.Variant, timestamp 
 		return nil
 	}
 	switch {
+	case id == 99:
+		openMiniWindow(m.item.url + "/mini")
 	case id == 100:
 		openURL(m.item.url)
 	case id == 101:
@@ -319,4 +325,14 @@ func Start(srv *server.Server, dashURL string, stop <-chan struct{}) {
 
 func openURL(u string) {
 	_ = exec.Command("xdg-open", u).Start()
+}
+
+func openMiniWindow(u string) {
+	for _, bin := range []string{"google-chrome", "chromium", "chromium-browser", "brave-browser"} {
+		if path, err := exec.LookPath(bin); err == nil {
+			_ = exec.Command(path, "--app="+u, "--window-size=316,470", "--new-window").Start()
+			return
+		}
+	}
+	openURL(u)
 }

@@ -626,25 +626,50 @@ func (s *Store) Evaluate(scan scanner.Result, now time.Time) Evaluation {
 		}
 
 		daysLeft := daysUntilRenewal(sub.RenewalDay, now)
+		if hasCLI && cliSummary.LiveQuota != nil && cliSummary.LiveQuota.ResetsAtUnix > now.Unix() {
+			hrs := time.Unix(cliSummary.LiveQuota.ResetsAtUnix, 0).Sub(now).Hours()
+			daysLeft = int(math.Ceil(hrs / 24.0))
+			if daysLeft < 0 {
+				daysLeft = 0
+			}
+		}
 
-		// Value extraction:
-		// 1) If we detected live remaining credits on web studio (e.g. Higgsfield/Runway/Kling) and know monthly_credits:
-		//    used fraction = (monthly_credits - detectedCredits) / monthly_credits
-		// 2) Otherwise: exact CLI API-equivalent + web active-time proxy ($2.50/active hr)
 		var extracted float64
+		var utilPct int
 		if detectedCredits != nil && sub.MonthlyCredits > 0 && *detectedCredits <= sub.MonthlyCredits {
 			usedRatio := (sub.MonthlyCredits - *detectedCredits) / sub.MonthlyCredits
 			extracted = round2(sub.MonthlyUSD * usedRatio)
+			utilPct = int(math.Round(usedRatio * 100))
+		} else if hasCLI && cliSummary.LiveQuota != nil {
+			pct := int(math.Round(cliSummary.LiveQuota.UsedPercent))
+			if pct < 0 {
+				pct = 0
+			}
+			if pct > 100 {
+				pct = 100
+			}
+			utilPct = pct
+			extracted = round2(sub.MonthlyUSD * (float64(pct) / 100.0))
+		} else if hasCLI {
+			weeklyCap := sub.MonthlyUSD * 0.75
+			if weeklyCap <= 0 {
+				weeklyCap = 20
+			}
+			w7 := cliSummary.Window7d.CostUSD
+			pct := int(math.Round((w7 / weeklyCap) * 100))
+			if pct > 100 {
+				pct = 100
+			}
+			utilPct = pct
+			extracted = round2(sub.MonthlyUSD * (float64(pct) / 100.0))
 		} else {
 			webProxy := (float64(webSec) / 3600.0) * 2.5
 			extracted = round2(cliVal + webProxy)
-		}
-
-		utilPct := 0
-		if sub.MonthlyUSD > 0 {
-			utilPct = int(math.Round((extracted / sub.MonthlyUSD) * 100))
-			if utilPct > 200 {
-				utilPct = 200
+			if sub.MonthlyUSD > 0 {
+				utilPct = int(math.Round((extracted / sub.MonthlyUSD) * 100))
+				if utilPct > 100 {
+					utilPct = 100
+				}
 			}
 		}
 		wasted := round2(math.Max(0, sub.MonthlyUSD-extracted))

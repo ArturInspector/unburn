@@ -26,9 +26,9 @@ type Preset struct {
 }
 
 var modelRates = []ModelRate{
-	// Anthropic Claude
-	{Match: "claude-opus-4", Input: 15.0, Output: 75.0, CacheRead: 1.5, CacheWrite: 18.75},
-	{Match: "claude-sonnet-4", Input: 3.0, Output: 15.0, CacheRead: 0.3, CacheWrite: 3.75},
+	{Match: "claude-opus", Input: 15.0, Output: 75.0, CacheRead: 1.5, CacheWrite: 18.75},
+	{Match: "claude-sonnet", Input: 3.0, Output: 15.0, CacheRead: 0.3, CacheWrite: 3.75},
+	{Match: "claude-fable", Input: 3.0, Output: 15.0, CacheRead: 0.3, CacheWrite: 3.75},
 	{Match: "claude-3-7-sonnet", Input: 3.0, Output: 15.0, CacheRead: 0.3, CacheWrite: 3.75},
 	{Match: "claude-3-5-sonnet", Input: 3.0, Output: 15.0, CacheRead: 0.3, CacheWrite: 3.75},
 	{Match: "claude-haiku", Input: 0.8, Output: 4.0, CacheRead: 0.08, CacheWrite: 1.0},

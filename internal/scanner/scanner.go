@@ -43,7 +43,14 @@ type DailyPoint struct {
 	Requests        int     `json:"requests"`
 }
 
-// SourceSummary summarizes local CLI usage for a single tool (claude, codex, or gemini).
+type LiveQuota struct {
+	UsedPercent   float64 `json:"used_percent"`
+	WindowMinutes int     `json:"window_minutes,omitempty"`
+	ResetsAtUnix  int64   `json:"resets_at_unix,omitempty"`
+	PlanType      string  `json:"plan_type,omitempty"`
+	ObservedAt    int64   `json:"observed_at_unix,omitempty"`
+}
+
 type SourceSummary struct {
 	Source               string      `json:"source"`
 	ScannedFiles         int         `json:"scanned_files"`
@@ -51,6 +58,7 @@ type SourceSummary struct {
 	RateLimitHits30d     int         `json:"rate_limit_hits_30d"`
 	ObservedBlockPeakUSD float64     `json:"observed_block_peak_usd"`
 	LastActivityAt       int64       `json:"last_activity_at,omitempty"`
+	LiveQuota            *LiveQuota  `json:"live_quota,omitempty"`
 	Window5h             WindowStats `json:"window_5h"`
 	Window7d             WindowStats `json:"window_7d"`
 	Window30d            WindowStats `json:"window_30d"`
@@ -87,9 +95,10 @@ type usageRecord struct {
 }
 
 type parseStats struct {
-	records        []usageRecord
-	dedupSkipped   int
-	rateLimitHits  int
+	records       []usageRecord
+	dedupSkipped  int
+	rateLimitHits int
+	liveQuota     *LiveQuota
 }
 
 // ScanLocalLogs parses Claude Code, Codex CLI, and Gemini CLI local logs
@@ -246,12 +255,21 @@ func ScanLocalLogs(opts Options) Result {
 			w7d.RemainingHours = &hrs
 		}
 
+		var liveQ *LiveQuota
+		if ps.liveQuota != nil {
+			q := *ps.liveQuota
+			if q.ResetsAtUnix > 0 && now.Unix() > q.ResetsAtUnix {
+				q.UsedPercent = 0
+			}
+			liveQ = &q
+		}
 		summary := SourceSummary{
 			Source:               source,
 			ScannedFiles:         scannedFiles,
 			DeduplicatedSkipped:  ps.dedupSkipped,
 			RateLimitHits30d:     ps.rateLimitHits,
 			ObservedBlockPeakUSD: round2(peakBlockUSD),
+			LiveQuota:            liveQ,
 			Window5h:             activeBlock,
 			Window7d:             w7d,
 			Window30d:            w30d,
@@ -337,6 +355,9 @@ func parseClaudeFile(path string, cutoff time.Time, ps *parseStats, seen map[str
 			}
 		} else if m, ok := obj["model"].(string); ok && m != "" {
 			model = m
+		}
+		if strings.HasPrefix(model, "<") {
+			continue
 		}
 
 		rec := usageRecord{
@@ -428,6 +449,24 @@ func parseCodexFile(path string, cutoff time.Time, ps *parseStats) {
 
 		if evType == "event_msg" && payload != nil {
 			if pt, _ := payload["type"].(string); pt == "token_count" {
+				if rl, ok := payload["rate_limits"].(map[string]any); ok {
+					tsRL := extractTimestamp(obj, info.ModTime()).Unix()
+					if prim, ok := rl["primary"].(map[string]any); ok && prim != nil {
+						usedPct := asFloat64(prim["used_percent"])
+						winMin := int(asInt64(prim["window_minutes"]))
+						resetsAt := asInt64(prim["resets_at"])
+						planType, _ := rl["plan_type"].(string)
+						if ps.liveQuota == nil || tsRL >= ps.liveQuota.ObservedAt {
+							ps.liveQuota = &LiveQuota{
+								UsedPercent:   usedPct,
+								WindowMinutes: winMin,
+								ResetsAtUnix:  resetsAt,
+								PlanType:      strings.ToLower(strings.TrimSpace(planType)),
+								ObservedAt:    tsRL,
+							}
+						}
+					}
+				}
 				infoMap, _ := payload["info"].(map[string]any)
 				if infoMap != nil {
 					if tot, ok := infoMap["total_token_usage"].(map[string]any); ok {
@@ -688,6 +727,20 @@ func max0(v int64) int64 {
 		return 0
 	}
 	return v
+}
+
+func asFloat64(v any) float64 {
+	if f, ok := v.(float64); ok {
+		return f
+	}
+	return 0
+}
+
+func asInt64(v any) int64 {
+	if f, ok := v.(float64); ok {
+		return int64(f)
+	}
+	return 0
 }
 
 func round2(v float64) float64 { return math.Round(v*100) / 100 }

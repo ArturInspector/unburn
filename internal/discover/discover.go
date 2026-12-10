@@ -84,9 +84,19 @@ func LocalDisk(homeDir string, scan scanner.Result) []DetectedTool {
 	if p := firstExisting(codexPaths); p != "" || hasSource(scan, "codex") {
 		presetID := "chatgpt-plus"
 		plan := "ChatGPT Plus"
-		if cs, ok := scan.BySource["codex"]; ok && cs.Window30d.CostUSD >= 45 {
-			presetID = "chatgpt-pro"
-			plan = "ChatGPT Pro"
+		if cs, ok := scan.BySource["codex"]; ok {
+			if cs.LiveQuota != nil && cs.LiveQuota.PlanType != "" {
+				if cs.LiveQuota.PlanType == "pro" {
+					presetID = "chatgpt-pro"
+					plan = "ChatGPT Pro"
+				} else if cs.LiveQuota.PlanType == "plus" {
+					presetID = "chatgpt-plus"
+					plan = "ChatGPT Plus"
+				}
+			} else if cs.Window30d.CostUSD >= 45 {
+				presetID = "chatgpt-pro"
+				plan = "ChatGPT Pro"
+			}
 		}
 		if p == "" {
 			p = "~/.codex/sessions"

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UNBURN</title>
+  <style>
+    :root {
+      --accent: #FF6A00;
+      --bg: #050505;
+      --surface: #141417;
+      --elevated: #1E1E23;
+      --border: #2A2A31;
+      --text: #F5F5F5;
+      --muted: #8A8A94;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      padding: 16px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .brand { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; letter-spacing: 0.08em; }
+    .icon-btn { background: transparent; border: none; color: var(--muted); cursor: pointer; font-size: 14px; padding: 2px 4px; }
+    .icon-btn:hover { color: var(--text); }
+    .hero { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 14px; border-bottom: 1px solid #1C1C21; margin-bottom: 12px; }
+    .hero-val { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.05; }
+    .hero-lbl { margin-top: 4px; font-size: 10px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+    .hero-r { text-align: right; }
+    .hero-pct { font-size: 21px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; line-height: 1.05; }
+    .subs { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+    .sub-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 11px; cursor: pointer; }
+    .sub-card:hover { border-color: #3a3a44; }
+    .sub-top { display: flex; align-items: center; gap: 9px; margin-bottom: 7px; }
+    .ico { width: 24px; height: 24px; border-radius: 6px; background: var(--elevated); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0; }
+    .ico.claude { background: rgba(255,106,0,0.16); border-color: rgba(255,106,0,0.35); color: var(--accent); }
+    .sub-name { font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sub-pct { font-size: 12px; font-weight: 600; color: #D4D4DC; font-variant-numeric: tabular-nums; }
+    .track { height: 4px; border-radius: 999px; background: var(--border); overflow: hidden; }
+    .fill { height: 100%; border-radius: 999px; background: var(--accent); }
+    .cta { width: 100%; background: var(--accent); border: none; color: #050505; border-radius: 10px; padding: 11px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; font-family: inherit; }
+    .cta:hover { background: #ff7f24; }
+  </style>
+</head>
+<body>
+  <div class="head">
+    <div class="brand">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="#FF6A00"><path d="M12.9 2.2c.3 3.2-1.7 5.3-3.6 7.3-2 2-3.8 4-3.8 7a6.5 6.5 0 0 0 13 0c0-3.7-2.4-6.9-4-9-.3 1.5-1.2 2.5-2.3 2.9.8-2.5 1-5.6.7-8.2z"/></svg>
+      <span>UNBURN</span>
+    </div>
+    <div>
+      <button class="icon-btn" onclick="rescan()" title="Rescan">↻</button>
+      <button class="icon-btn" onclick="openFull()" title="Dashboard">↗</button>
+    </div>
+  </div>
+  <div class="hero">
+    <div>
+      <div class="hero-val" id="used">$0.00</div>
+      <div class="hero-lbl">USED (ACTIVE)</div>
+    </div>
+    <div class="hero-r">
+      <div class="hero-pct" id="pct">0%</div>
+      <div class="hero-lbl">UNUSED</div>
+    </div>
+  </div>
+  <div class="subs" id="subs"></div>
+  <button class="cta" onclick="openFull()">OPEN DASHBOARD ↗</button>
+  <script>
+    const $ = id => document.getElementById(id);
+    function render(d) {
+      $('used').textContent = '$' + Number(d.summary.total_extracted_usd || 0).toFixed(2);
+      $('pct').textContent = Math.round(d.summary.waste_pct || 0) + '%';
+      const list = (d.subscriptions || []).slice(0, 4);
+      $('subs').innerHTML = list.map(s => {
+        const p = Math.max(0, Math.min(100, Math.round(s.utilization_pct || 0)));
+        const name = String(s.name || 'PLAN').replace(/\s*\(\$\d+\)/, '').trim();
+        const isClaude = (s.provider || '').toLowerCase() === 'claude';
+        const ico = isClaude ? `<div class="ico claude">✦</div>` : `<div class="ico">${name.charAt(0).toUpperCase()}</div>`;
+        return `<div class="sub-card" onclick="openFull()"><div class="sub-top">${ico}<div class="sub-name">${name}</div><div class="sub-pct">${p}%</div></div><div class="track"><div class="fill" style="width:${p}%"></div></div></div>`;
+      }).join('') || `<div style="color:var(--muted);font-size:11px;text-align:center;padding:10px">NO PLANS DETECTED</div>`;
+    }
+    async function load() {
+      const r = await fetch('/api/overview');
+      render(await r.json());
+    }
+    async function rescan() {
+      await fetch('/api/scan', { method: 'POST' });
+      load();
+    }
+    function openFull() { window.open('/', '_blank'); }
+    load();
+    const es = new EventSource('/api/events');
+    es.onmessage = ev => { try { render(JSON.parse(ev.data)); } catch {} };
+  </script>
+</body>
+</html>
