@@ -40,13 +40,14 @@ type Subscription struct {
 
 // WebTelemetry stores privacy-safe local activity synced from the browser extension.
 type WebTelemetry struct {
-	Domain             string   `json:"domain"`
-	TotalActiveSec30d  int64    `json:"total_active_sec_30d"`
-	Sessions30d        int      `json:"sessions_30d"`
-	LastSeenUnix       int64    `json:"last_seen_unix"`
-	DetectedCredits    *float64 `json:"detected_credits,omitempty"`
-	DetectedCreditsRaw string   `json:"detected_credits_raw,omitempty"`
-	DetectedPlan       string   `json:"detected_plan,omitempty"`
+	Domain             string             `json:"domain"`
+	TotalActiveSec30d  int64              `json:"total_active_sec_30d"`
+	Sessions30d        int                `json:"sessions_30d"`
+	LastSeenUnix       int64              `json:"last_seen_unix"`
+	DetectedCredits    *float64           `json:"detected_credits,omitempty"`
+	DetectedCreditsRaw string             `json:"detected_credits_raw,omitempty"`
+	DetectedPlan       string             `json:"detected_plan,omitempty"`
+	DailyCredits       map[string]float64 `json:"daily_credits,omitempty"` // YYYY-MM-DD -> last observed remaining credits
 }
 
 // QueueTask is a local Auto-Burn task executed before a rolling window resets.
@@ -82,6 +83,7 @@ type EvaluatedSub struct {
 	WebActiveMin30d      int      `json:"web_active_min_30d"`
 	DetectedCredits      *float64 `json:"detected_credits,omitempty"`
 	DetectedCreditsRaw   string   `json:"detected_credits_raw,omitempty"`
+	CreditsBurnedRecent  *float64 `json:"credits_burned_recent,omitempty"`
 	ExtractedUSD         float64  `json:"extracted_usd"`
 	UtilizationPct       int      `json:"utilization_pct"`
 	WastedUSD            float64  `json:"wasted_usd"`
@@ -357,6 +359,11 @@ func (s *Store) RecordWebPing(in PingInput) (WebTelemetry, error) {
 	if in.DetectedCredits != nil {
 		v := *in.DetectedCredits
 		cur.DetectedCredits = &v
+		if cur.DailyCredits == nil {
+			cur.DailyCredits = make(map[string]float64)
+		}
+		todayKey := time.Now().Format("2006-01-02")
+		cur.DailyCredits[todayKey] = v
 	}
 	if strings.TrimSpace(in.DetectedCreditsRaw) != "" {
 		cur.DetectedCreditsRaw = strings.TrimSpace(in.DetectedCreditsRaw)
@@ -412,6 +419,7 @@ func (s *Store) Evaluate(scan scanner.Result, now time.Time) Evaluation {
 		var webLast int64
 		var detectedCredits *float64
 		var detectedRaw string
+		var creditsBurnedRecent *float64
 		for _, d := range sub.Domains {
 			if wt, ok := webMap[cleanDomain(d)]; ok {
 				webSec += wt.TotalActiveSec30d
@@ -422,6 +430,18 @@ func (s *Store) Evaluate(scan scanner.Result, now time.Time) Evaluation {
 					v := *wt.DetectedCredits
 					detectedCredits = &v
 					detectedRaw = wt.DetectedCreditsRaw
+					if len(wt.DailyCredits) >= 2 {
+						var maxPrev float64
+						for _, cv := range wt.DailyCredits {
+							if cv > maxPrev {
+								maxPrev = cv
+							}
+						}
+						if maxPrev > v {
+							diff := round2(maxPrev - v)
+							creditsBurnedRecent = &diff
+						}
+					}
 				}
 			}
 		}
@@ -503,6 +523,9 @@ func (s *Store) Evaluate(scan scanner.Result, now time.Time) Evaluation {
 		var w5hPct, w5hRem *int
 		if hasCLI && cliSummary.Window5h.RemainingMin != nil {
 			capUSD := sub.EstimatedWindowBudgetUSD
+			if cliSummary.ObservedBlockPeakUSD > capUSD {
+				capUSD = cliSummary.ObservedBlockPeakUSD
+			}
 			if capUSD <= 0 {
 				capUSD = 15
 			}
@@ -518,6 +541,7 @@ func (s *Store) Evaluate(scan scanner.Result, now time.Time) Evaluation {
 			WebActiveMin30d:      int(webSec / 60),
 			DetectedCredits:      detectedCredits,
 			DetectedCreditsRaw:   detectedRaw,
+			CreditsBurnedRecent:  creditsBurnedRecent,
 			ExtractedUSD:         extracted,
 			UtilizationPct:       utilPct,
 			WastedUSD:            wasted,

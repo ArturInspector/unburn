@@ -32,7 +32,7 @@ func main() {
 	case "start", "serve":
 		runServer(st)
 	case "version", "-v", "--version":
-		fmt.Println("unburn v0.1.0")
+		fmt.Println("unburn v0.2.0")
 	default:
 		fmt.Println("Usage: unburn [start|audit|version] [--no-open]")
 	}

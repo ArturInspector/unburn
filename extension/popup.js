@@ -48,7 +48,15 @@ async function render() {
       waste += subWaste;
 
       const dLeft = daysUntil(s.renewalDay);
-      const creditLabel = act.detectedCreditsRaw ? ` · Live: ${act.detectedCreditsRaw}` : "";
+      let burnDelta = "";
+      if (act.dailyCredits && act.detectedCredits !== null && act.detectedCredits !== undefined) {
+        const vals = Object.values(act.dailyCredits).filter((v) => typeof v === "number");
+        const peak = vals.length ? Math.max(...vals) : 0;
+        if (peak > act.detectedCredits) {
+          burnDelta = ` (-${Math.round(peak - act.detectedCredits)} burned)`;
+        }
+      }
+      const creditLabel = act.detectedCreditsRaw ? ` · Live: ${act.detectedCreditsRaw}${burnDelta}` : "";
       const idleLabel = idleDays === null ? "not visited yet" : idleDays === 0 ? "active today" : `${idleDays}d idle`;
 
       return `

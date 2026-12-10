@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-func TestScanLocalLogsComputesAPICostAnd5hWindow(t *testing.T) {
+func TestClaudeDeduplicationAndDiscrete5hBlocks(t *testing.T) {
 	tmp := t.TempDir()
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 
@@ -16,22 +16,102 @@ func TestScanLocalLogsComputesAPICostAnd5hWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// 1M input ($3) + 1M output ($15) + 1M cache_read ($0.30) = $18.30 on claude-sonnet-4
-	ts := now.Add(-4 * time.Hour).Format(time.RFC3339)
-	line := `{"timestamp":"` + ts + `","message":{"model":"claude-sonnet-4","usage":{"input_tokens":1000000,"output_tokens":1000000,"cache_read_input_tokens":1000000}}}` + "\n"
-	if err := os.WriteFile(filepath.Join(claudeDir, "session.jsonl"), []byte(line), 0o644); err != nil {
+	// Old block (8h ago -> expired 3h ago, should NOT count in active 5h block, SHOULD count in 30d)
+	tOld := now.Add(-8 * time.Hour).Format(time.RFC3339)
+	// Current active block started 2h ago (3h = 180m remaining)
+	tCur := now.Add(-2 * time.Hour).Format(time.RFC3339)
+
+	// Streaming duplicate for same message.id + requestId: first chunk has 100k output, final has 1M output.
+	// Must keep ONLY the final chunk ($18.30), NOT double-count both!
+	lines := "" +
+		`{"timestamp":"` + tOld + `","requestId":"req_old","message":{"id":"msg_old","model":"claude-sonnet-4","usage":{"input_tokens":1000000,"output_tokens":0}}}` + "\n" +
+		`{"timestamp":"` + tCur + `","requestId":"req_1","message":{"id":"msg_1","model":"claude-sonnet-4","usage":{"input_tokens":1000000,"output_tokens":100000,"cache_read_input_tokens":1000000}}}` + "\n" +
+		`{"timestamp":"` + tCur + `","requestId":"req_1","message":{"id":"msg_1","model":"claude-sonnet-4","usage":{"input_tokens":1000000,"output_tokens":1000000,"cache_read_input_tokens":1000000}}}` + "\n"
+
+	if err := os.WriteFile(filepath.Join(claudeDir, "session.jsonl"), []byte(lines), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
 	res := ScanLocalLogs(Options{HomeDir: tmp, Now: now})
 	cl := res.BySource["claude"]
-	if cl.ScannedFiles != 1 {
-		t.Fatalf("expected 1 scanned file, got %d", cl.ScannedFiles)
+	if cl.DeduplicatedSkipped != 1 {
+		t.Fatalf("expected 1 deduplicated chunk skipped, got %d", cl.DeduplicatedSkipped)
 	}
-	if cl.Window30d.CostUSD < 18.29 || cl.Window30d.CostUSD > 18.31 {
-		t.Fatalf("expected ~$18.30 API equiv cost, got $%.4f", cl.Window30d.CostUSD)
+	// Active 5h block should have ONLY req_1 = $18.30, remaining 180m
+	if cl.Window5h.CostUSD < 18.29 || cl.Window5h.CostUSD > 18.31 {
+		t.Fatalf("expected active 5h block ~$18.30, got $%.4f", cl.Window5h.CostUSD)
 	}
-	if cl.Window5h.RemainingMin == nil || *cl.Window5h.RemainingMin != 60 {
-		t.Fatalf("expected 60m remaining in 5h window, got %v", cl.Window5h.RemainingMin)
+	if cl.Window5h.RemainingMin == nil || *cl.Window5h.RemainingMin != 180 {
+		t.Fatalf("expected 180m remaining in active 5h block, got %v", cl.Window5h.RemainingMin)
+	}
+	// 30d total should be $3.00 (old) + $18.30 (cur) = $21.30
+	if cl.Window30d.CostUSD < 21.29 || cl.Window30d.CostUSD > 21.31 {
+		t.Fatalf("expected 30d total ~$21.30, got $%.4f", cl.Window30d.CostUSD)
+	}
+	// Cache savings on 1M sonnet cache read = ($3.00 - $0.30) = $2.70
+	if res.TotalCacheSavings30d < 2.69 || res.TotalCacheSavings30d > 2.71 {
+		t.Fatalf("expected ~$2.70 cache savings, got $%.4f", res.TotalCacheSavings30d)
+	}
+}
+
+func TestCodexTurnContextAndCumulativeTokenCountDelta(t *testing.T) {
+	tmp := t.TempDir()
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+
+	codexDir := filepath.Join(tmp, ".codex", "sessions", "2026", "12", "10")
+	if err := os.MkdirAll(codexDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t1 := now.Add(-1 * time.Hour).Format(time.RFC3339)
+	t2 := now.Add(-30 * time.Minute).Format(time.RFC3339)
+
+	// gpt-5: input $1.25/M, output $10/M, cacheRead $0.125/M
+	// Turn 1 cumulative: 1M input (0 cached), 0.5M output -> $1.25 + $5.00 = $6.25
+	// Turn 2 cumulative: 2M input (1M cached), 1M output -> delta = 0 fresh input + 1M cached ($0.125) + 0.5M output ($5.00) = $5.125
+	// Total = $11.375
+	lines := "" +
+		`{"timestamp":"` + t1 + `","type":"turn_context","payload":{"model":"gpt-5"}}` + "\n" +
+		`{"timestamp":"` + t1 + `","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1000000,"cached_input_tokens":0,"output_tokens":500000}}}}` + "\n" +
+		`{"timestamp":"` + t2 + `","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":2000000,"cached_input_tokens":1000000,"output_tokens":1000000}}}}` + "\n"
+
+	if err := os.WriteFile(filepath.Join(codexDir, "rollout-1.jsonl"), []byte(lines), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	res := ScanLocalLogs(Options{HomeDir: tmp, Now: now})
+	cx := res.BySource["codex"]
+	if cx.Window30d.CostUSD < 11.37 || cx.Window30d.CostUSD > 11.38 {
+		t.Fatalf("expected Codex cumulative delta ~$11.375, got $%.4f", cx.Window30d.CostUSD)
+	}
+}
+
+func TestGeminiCLIJSONLAndUpdateDeduplication(t *testing.T) {
+	tmp := t.TempDir()
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+
+	gemDir := filepath.Join(tmp, ".gemini", "tmp", "proj1", "chats")
+	if err := os.MkdirAll(gemDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ts := now.Add(-1 * time.Hour).Format(time.RFC3339)
+
+	// gemini-2.5-pro: input $1.25/M, output $10/M. Second line updates msg_g1 -> must replace, not sum.
+	lines := "" +
+		`{"type":"session_metadata","timestamp":"` + ts + `"}` + "\n" +
+		`{"type":"gemini","id":"msg_g1","timestamp":"` + ts + `","model":"gemini-2.5-pro","tokens":{"input":1000000,"output":100000}}` + "\n" +
+		`{"type":"message_update","id":"msg_g1","timestamp":"` + ts + `","model":"gemini-2.5-pro","tokens":{"input":1000000,"output":500000}}` + "\n"
+
+	if err := os.WriteFile(filepath.Join(gemDir, "session-2026.jsonl"), []byte(lines), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	res := ScanLocalLogs(Options{HomeDir: tmp, Now: now})
+	gm := res.BySource["gemini"]
+	// 1M input ($1.25) + 0.5M output ($5.00) = $6.25
+	if gm.Window30d.CostUSD < 6.24 || gm.Window30d.CostUSD > 6.26 {
+		t.Fatalf("expected Gemini cost ~$6.25, got $%.4f", gm.Window30d.CostUSD)
+	}
+	if gm.DeduplicatedSkipped != 1 {
+		t.Fatalf("expected 1 message_update dedup, got %d", gm.DeduplicatedSkipped)
 	}
 }

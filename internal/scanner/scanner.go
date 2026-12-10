@@ -20,55 +20,80 @@ const (
 	thirtyDays = 30 * 24 * time.Hour
 )
 
-// WindowStats summarizes token and USD metrics over a rolling window.
+// WindowStats summarizes token and USD metrics over a discrete block or rolling window.
 type WindowStats struct {
 	CostUSD          float64 `json:"cost_usd"`
+	CacheSavingsUSD  float64 `json:"cache_savings_usd"`
 	InputTokens      int64   `json:"input_tokens"`
 	OutputTokens     int64   `json:"output_tokens"`
 	CacheReadTokens  int64   `json:"cache_read_tokens"`
 	CacheWriteTokens int64   `json:"cache_write_tokens"`
 	Requests         int     `json:"requests"`
+	BlockStartUnix   int64   `json:"block_start_unix,omitempty"`
 	ResetAtUnix      int64   `json:"reset_at_unix,omitempty"`
 	RemainingMin     *int    `json:"remaining_min,omitempty"`
 	RemainingHours   *int    `json:"remaining_hours,omitempty"`
 }
 
-// SourceSummary summarizes local CLI usage for a single tool (claude or codex).
+// DailyPoint stores aggregated daily API-equivalent spend across sources.
+type DailyPoint struct {
+	Date            string  `json:"date"` // YYYY-MM-DD
+	CostUSD         float64 `json:"cost_usd"`
+	CacheSavingsUSD float64 `json:"cache_savings_usd"`
+	Requests        int     `json:"requests"`
+}
+
+// SourceSummary summarizes local CLI usage for a single tool (claude, codex, or gemini).
 type SourceSummary struct {
-	Source         string      `json:"source"`
-	ScannedFiles   int         `json:"scanned_files"`
-	LastActivityAt int64       `json:"last_activity_at,omitempty"`
-	Window5h       WindowStats `json:"window_5h"`
-	Window7d       WindowStats `json:"window_7d"`
-	Window30d      WindowStats `json:"window_30d"`
+	Source               string      `json:"source"`
+	ScannedFiles         int         `json:"scanned_files"`
+	DeduplicatedSkipped  int         `json:"deduplicated_skipped"`
+	RateLimitHits30d     int         `json:"rate_limit_hits_30d"`
+	ObservedBlockPeakUSD float64     `json:"observed_block_peak_usd"`
+	LastActivityAt       int64       `json:"last_activity_at,omitempty"`
+	Window5h             WindowStats `json:"window_5h"`
+	Window7d             WindowStats `json:"window_7d"`
+	Window30d            WindowStats `json:"window_30d"`
 }
 
 // Result is the full output of a local CLI log scan.
 type Result struct {
-	ScannedAtUnix      int64                    `json:"scanned_at_unix"`
-	BySource           map[string]SourceSummary `json:"by_source"`
-	TotalAPIEquiv30d   float64                  `json:"total_api_equiv_30d_usd"`
+	ScannedAtUnix          int64                    `json:"scanned_at_unix"`
+	BySource               map[string]SourceSummary `json:"by_source"`
+	Daily14d               []DailyPoint             `json:"daily_14d"`
+	TotalAPIEquiv30d       float64                  `json:"total_api_equiv_30d_usd"`
+	TotalCacheSavings30d   float64                  `json:"total_cache_savings_30d_usd"`
+	TotalDeduplicatedLines int                      `json:"total_deduplicated_lines"`
 }
 
 // Options configures directories and clock for scanning (test-friendly).
 type Options struct {
-	HomeDir    string
-	Now        time.Time
-	ExtraDirs  map[string][]string
+	HomeDir   string
+	Now       time.Time
+	ExtraDirs map[string][]string
 }
 
 type usageRecord struct {
-	source     string
-	model      string
-	ts         time.Time
-	input      int64
-	output     int64
-	cacheRead  int64
-	cacheWrite int64
-	costUSD    float64
+	source          string
+	model           string
+	dedupKey        string
+	ts              time.Time
+	input           int64
+	output          int64
+	cacheRead       int64
+	cacheWrite      int64
+	costUSD         float64
+	cacheSavingsUSD float64
 }
 
-// ScanLocalLogs parses Claude Code and Codex CLI local JSONL logs without storing any prompt content.
+type parseStats struct {
+	records        []usageRecord
+	dedupSkipped   int
+	rateLimitHits  int
+}
+
+// ScanLocalLogs parses Claude Code, Codex CLI, and Gemini CLI local logs
+// with strict deduplication, turn_context model resolution, and discrete 5-hour blocks.
 func ScanLocalLogs(opts Options) Result {
 	now := opts.Now
 	if now.IsZero() {
@@ -87,6 +112,9 @@ func ScanLocalLogs(opts Options) Result {
 		"codex": {
 			filepath.Join(home, ".codex", "sessions"),
 		},
+		"gemini": {
+			filepath.Join(home, ".gemini", "tmp"),
+		},
 	}
 	for k, v := range opts.ExtraDirs {
 		sourceDirs[k] = v
@@ -98,24 +126,72 @@ func ScanLocalLogs(opts Options) Result {
 		BySource:      make(map[string]SourceSummary),
 	}
 
-	for _, source := range []string{"claude", "codex"} {
-		var recs []usageRecord
+	dailyMap := make(map[string]*DailyPoint)
+	for i := 13; i >= 0; i-- {
+		day := now.AddDate(0, 0, -i).Format("2006-01-02")
+		dailyMap[day] = &DailyPoint{Date: day}
+	}
+
+	for _, source := range []string{"claude", "codex", "gemini"} {
+		var ps parseStats
 		scannedFiles := 0
+		seenClaude := make(map[string]int) // dedupKey -> index in ps.records (keep highest-token final chunk)
 
 		for _, root := range sourceDirs[source] {
-			files := collectJSONL(root)
-			scannedFiles += len(files)
-			for _, f := range files {
-				recs = append(recs, parseJSONLFile(f, source, cutoff30d)...)
+			switch source {
+			case "claude":
+				files := collectFiles(root, ".jsonl")
+				scannedFiles += len(files)
+				for _, f := range files {
+					parseClaudeFile(f, cutoff30d, &ps, seenClaude)
+				}
+			case "codex":
+				files := collectFiles(root, ".jsonl")
+				scannedFiles += len(files)
+				for _, f := range files {
+					parseCodexFile(f, cutoff30d, &ps)
+				}
+			case "gemini":
+				jsonlFiles := collectFiles(root, ".jsonl")
+				jsonFiles := collectFiles(root, ".json")
+				scannedFiles += len(jsonlFiles) + len(jsonFiles)
+				for _, f := range jsonlFiles {
+					parseGeminiJSONLFile(f, cutoff30d, &ps)
+				}
+				for _, f := range jsonFiles {
+					if strings.Contains(filepath.Base(f), "session-") {
+						parseGeminiLegacyJSONFile(f, cutoff30d, &ps)
+					}
+				}
 			}
 		}
 
+		recs := ps.records
 		sort.Slice(recs, func(i, j int) bool { return recs[i].ts.Before(recs[j].ts) })
 
-		var w5h, w7d, w30d WindowStats
-		var earliest5h, earliest7d, latest time.Time
+		// Build discrete 5-hour billing blocks (matching Anthropic/Codex real window resets)
+		var activeBlock WindowStats
+		var activeBlockStart time.Time
+		var peakBlockUSD float64
 
-		cut5h := now.Add(-fiveHours)
+		var curStart time.Time
+		var curBlock WindowStats
+		flushBlock := func() {
+			if curStart.IsZero() {
+				return
+			}
+			if curBlock.CostUSD > peakBlockUSD {
+				peakBlockUSD = curBlock.CostUSD
+			}
+			blockEnd := curStart.Add(fiveHours)
+			if !now.Before(curStart) && now.Before(blockEnd) {
+				activeBlock = curBlock
+				activeBlockStart = curStart
+			}
+		}
+
+		var w7d, w30d WindowStats
+		var earliest7d, latest time.Time
 		cut7d := now.Add(-sevenDays)
 
 		for _, r := range recs {
@@ -129,24 +205,40 @@ func ScanLocalLogs(opts Options) Result {
 					earliest7d = r.ts
 				}
 			}
-			if !r.ts.Before(cut5h) {
-				addRec(&w5h, r)
-				if earliest5h.IsZero() {
-					earliest5h = r.ts
-				}
+
+			// Daily 14d bucket
+			dayKey := r.ts.In(now.Location()).Format("2006-01-02")
+			if dp, ok := dailyMap[dayKey]; ok {
+				dp.CostUSD += r.costUSD
+				dp.CacheSavingsUSD += r.cacheSavingsUSD
+				dp.Requests++
 			}
+
+			// Discrete 5h block grouping
+			if curStart.IsZero() || !r.ts.Before(curStart.Add(fiveHours)) {
+				flushBlock()
+				curStart = r.ts
+				curBlock = WindowStats{}
+			}
+			addRec(&curBlock, r)
 		}
+		flushBlock()
 
-		w5h.CostUSD = round4(w5h.CostUSD)
-		w7d.CostUSD = round4(w7d.CostUSD)
-		w30d.CostUSD = round4(w30d.CostUSD)
-
-		if !earliest5h.IsZero() {
-			reset := earliest5h.Add(fiveHours)
-			w5h.ResetAtUnix = reset.Unix()
+		if !activeBlockStart.IsZero() {
+			reset := activeBlockStart.Add(fiveHours)
+			activeBlock.BlockStartUnix = activeBlockStart.Unix()
+			activeBlock.ResetAtUnix = reset.Unix()
 			mins := int(math.Max(0, math.Round(reset.Sub(now).Minutes())))
-			w5h.RemainingMin = &mins
+			activeBlock.RemainingMin = &mins
 		}
+
+		activeBlock.CostUSD = round4(activeBlock.CostUSD)
+		activeBlock.CacheSavingsUSD = round4(activeBlock.CacheSavingsUSD)
+		w7d.CostUSD = round4(w7d.CostUSD)
+		w7d.CacheSavingsUSD = round4(w7d.CacheSavingsUSD)
+		w30d.CostUSD = round4(w30d.CostUSD)
+		w30d.CacheSavingsUSD = round4(w30d.CacheSavingsUSD)
+
 		if !earliest7d.IsZero() {
 			reset := earliest7d.Add(sevenDays)
 			w7d.ResetAtUnix = reset.Unix()
@@ -155,25 +247,369 @@ func ScanLocalLogs(opts Options) Result {
 		}
 
 		summary := SourceSummary{
-			Source:       source,
-			ScannedFiles: scannedFiles,
-			Window5h:     w5h,
-			Window7d:     w7d,
-			Window30d:    w30d,
+			Source:               source,
+			ScannedFiles:         scannedFiles,
+			DeduplicatedSkipped:  ps.dedupSkipped,
+			RateLimitHits30d:     ps.rateLimitHits,
+			ObservedBlockPeakUSD: round2(peakBlockUSD),
+			Window5h:             activeBlock,
+			Window7d:             w7d,
+			Window30d:            w30d,
 		}
 		if !latest.IsZero() {
 			summary.LastActivityAt = latest.Unix()
 		}
 		res.BySource[source] = summary
 		res.TotalAPIEquiv30d += w30d.CostUSD
+		res.TotalCacheSavings30d += w30d.CacheSavingsUSD
+		res.TotalDeduplicatedLines += ps.dedupSkipped
 	}
 
 	res.TotalAPIEquiv30d = round2(res.TotalAPIEquiv30d)
+	res.TotalCacheSavings30d = round2(res.TotalCacheSavings30d)
+
+	res.Daily14d = make([]DailyPoint, 0, 14)
+	for i := 13; i >= 0; i-- {
+		day := now.AddDate(0, 0, -i).Format("2006-01-02")
+		dp := dailyMap[day]
+		dp.CostUSD = round2(dp.CostUSD)
+		dp.CacheSavingsUSD = round2(dp.CacheSavingsUSD)
+		res.Daily14d = append(res.Daily14d, *dp)
+	}
 	return res
+}
+
+// --- Claude Code Parser (with message.id:requestId deduplication & rate-limit detection) ---
+
+func parseClaudeFile(path string, cutoff time.Time, ps *parseStats, seen map[string]int) {
+	info, err := os.Stat(path)
+	if err != nil || info.ModTime().Before(cutoff) {
+		return
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+
+	sc := newLineScanner(f)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if len(line) < 2 || line[0] != '{' {
+			continue
+		}
+		if strings.Contains(line, "rate_limit") || strings.Contains(line, "usage limit reached") {
+			ps.rateLimitHits++
+		}
+		var obj map[string]any
+		if json.Unmarshal([]byte(line), &obj) != nil {
+			continue
+		}
+		msg, _ := obj["message"].(map[string]any)
+		var usage map[string]any
+		if msg != nil {
+			usage, _ = msg["usage"].(map[string]any)
+		}
+		if usage == nil {
+			usage, _ = obj["usage"].(map[string]any)
+		}
+		if usage == nil {
+			continue
+		}
+
+		inTok := firstInt64(usage, "input_tokens", "prompt_tokens")
+		outTok := firstInt64(usage, "output_tokens", "completion_tokens")
+		cacheRead := firstInt64(usage, "cache_read_input_tokens")
+		cacheWrite := firstInt64(usage, "cache_creation_input_tokens")
+		if inTok+outTok+cacheRead+cacheWrite <= 0 {
+			continue
+		}
+
+		ts := extractTimestamp(obj, info.ModTime())
+		if ts.Before(cutoff) {
+			continue
+		}
+
+		model := "claude-sonnet-4"
+		if msg != nil {
+			if m, ok := msg["model"].(string); ok && m != "" {
+				model = m
+			}
+		} else if m, ok := obj["model"].(string); ok && m != "" {
+			model = m
+		}
+
+		rec := usageRecord{
+			source:          "claude",
+			model:           model,
+			ts:              ts,
+			input:           inTok,
+			output:          outTok,
+			cacheRead:       cacheRead,
+			cacheWrite:      cacheWrite,
+			costUSD:         pricing.EstimateCostUSD(model, inTok, outTok, cacheRead, cacheWrite),
+			cacheSavingsUSD: pricing.EstimateCacheSavingsUSD(model, cacheRead),
+		}
+
+		// Deduplicate streaming/retry duplicates via message.id + requestId (ccusage standard)
+		msgID := ""
+		if msg != nil {
+			msgID, _ = msg["id"].(string)
+		}
+		reqID, _ := obj["requestId"].(string)
+		if reqID == "" {
+			reqID, _ = obj["request_id"].(string)
+		}
+
+		if msgID != "" || reqID != "" {
+			key := msgID + ":" + reqID
+			rec.dedupKey = key
+			if prevIdx, exists := seen[key]; exists {
+				ps.dedupSkipped++
+				// Replace only if the later streaming chunk carries strictly more output tokens
+				if rec.output > ps.records[prevIdx].output || rec.costUSD > ps.records[prevIdx].costUSD {
+					ps.records[prevIdx] = rec
+				}
+				continue
+			}
+			seen[key] = len(ps.records)
+		}
+
+		ps.records = append(ps.records, rec)
+	}
+}
+
+// --- OpenAI Codex CLI Parser (stateful turn_context model + cumulative token_count delta) ---
+
+func parseCodexFile(path string, cutoff time.Time, ps *parseStats) {
+	info, err := os.Stat(path)
+	if err != nil || info.ModTime().Before(cutoff) {
+		return
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+
+	currentModel := "codex"
+	var prevCumIn, prevCumOut, prevCumCached int64
+
+	sc := newLineScanner(f)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if len(line) < 2 || line[0] != '{' {
+			continue
+		}
+		var obj map[string]any
+		if json.Unmarshal([]byte(line), &obj) != nil {
+			continue
+		}
+
+		evType, _ := obj["type"].(string)
+		payload, _ := obj["payload"].(map[string]any)
+
+		// Track active model from turn_context or session_meta
+		if evType == "turn_context" || evType == "session_meta" {
+			if payload != nil {
+				if m, ok := payload["model"].(string); ok && m != "" {
+					currentModel = m
+				}
+			}
+			if m, ok := obj["model"].(string); ok && m != "" {
+				currentModel = m
+			}
+			continue
+		}
+
+		// Handle event_msg token_count or direct usage objects
+		var inTok, outTok, cacheRead int64
+		var found bool
+
+		if evType == "event_msg" && payload != nil {
+			if pt, _ := payload["type"].(string); pt == "token_count" {
+				infoMap, _ := payload["info"].(map[string]any)
+				if infoMap != nil {
+					if tot, ok := infoMap["total_token_usage"].(map[string]any); ok {
+						cumIn := firstInt64(tot, "input_tokens")
+						cumOut := firstInt64(tot, "output_tokens")
+						cumCached := firstInt64(tot, "cached_input_tokens", "cache_read_input_tokens")
+						dIn := cumIn - prevCumIn
+						dOut := cumOut - prevCumOut
+						dCached := cumCached - prevCumCached
+						if dIn > 0 || dOut > 0 || dCached > 0 {
+							// Non-cached input is input minus cached (if cached <= input)
+							if dCached > 0 && dIn >= dCached {
+								dIn -= dCached
+							}
+							inTok, outTok, cacheRead = max0(dIn), max0(dOut), max0(dCached)
+							found = true
+						}
+						prevCumIn, prevCumOut, prevCumCached = cumIn, cumOut, cumCached
+					} else if last, ok := infoMap["last_token_usage"].(map[string]any); ok {
+						inTok = firstInt64(last, "input_tokens")
+						outTok = firstInt64(last, "output_tokens")
+						cacheRead = firstInt64(last, "cached_input_tokens", "cache_read_input_tokens")
+						if cacheRead > 0 && inTok >= cacheRead {
+							inTok -= cacheRead
+						}
+						found = inTok+outTok+cacheRead > 0
+					}
+				}
+			}
+		} else if u, ok := obj["usage"].(map[string]any); ok {
+			inTok = firstInt64(u, "input_tokens", "prompt_tokens")
+			outTok = firstInt64(u, "output_tokens", "completion_tokens")
+			cacheRead = firstInt64(u, "cached_input_tokens", "cache_read_input_tokens")
+			if m, ok := obj["model"].(string); ok && m != "" {
+				currentModel = m
+			}
+			found = inTok+outTok+cacheRead > 0
+		}
+
+		if !found {
+			continue
+		}
+		ts := extractTimestamp(obj, info.ModTime())
+		if ts.Before(cutoff) {
+			continue
+		}
+
+		ps.records = append(ps.records, usageRecord{
+			source:          "codex",
+			model:           currentModel,
+			ts:              ts,
+			input:           inTok,
+			output:          outTok,
+			cacheRead:       cacheRead,
+			costUSD:         pricing.EstimateCostUSD(currentModel, inTok, outTok, cacheRead, 0),
+			cacheSavingsUSD: pricing.EstimateCacheSavingsUSD(currentModel, cacheRead),
+		})
+	}
+}
+
+// --- Gemini CLI Parser (supports both new JSONL streams & legacy monolithic JSON files) ---
+
+func parseGeminiJSONLFile(path string, cutoff time.Time, ps *parseStats) {
+	info, err := os.Stat(path)
+	if err != nil || info.ModTime().Before(cutoff) {
+		return
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+
+	byMsgID := make(map[string]int)
+	sc := newLineScanner(f)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if len(line) < 2 || line[0] != '{' {
+			continue
+		}
+		var obj map[string]any
+		if json.Unmarshal([]byte(line), &obj) != nil {
+			continue
+		}
+		toks, _ := obj["tokens"].(map[string]any)
+		if toks == nil {
+			continue
+		}
+		inTok := firstInt64(toks, "input", "input_tokens")
+		outTok := firstInt64(toks, "output", "output_tokens") + firstInt64(toks, "thoughts")
+		cached := firstInt64(toks, "cached", "cache_read_input_tokens")
+		if inTok+outTok+cached <= 0 {
+			continue
+		}
+		ts := extractTimestamp(obj, info.ModTime())
+		if ts.Before(cutoff) {
+			continue
+		}
+		model, _ := obj["model"].(string)
+		if model == "" {
+			model = "gemini-2.5-pro"
+		}
+		rec := usageRecord{
+			source:          "gemini",
+			model:           model,
+			ts:              ts,
+			input:           inTok,
+			output:          outTok,
+			cacheRead:       cached,
+			costUSD:         pricing.EstimateCostUSD(model, inTok, outTok, cached, 0),
+			cacheSavingsUSD: pricing.EstimateCacheSavingsUSD(model, cached),
+		}
+		if id, _ := obj["id"].(string); id != "" {
+			if idx, ok := byMsgID[id]; ok {
+				ps.dedupSkipped++
+				ps.records[idx] = rec
+				continue
+			}
+			byMsgID[id] = len(ps.records)
+		}
+		ps.records = append(ps.records, rec)
+	}
+}
+
+func parseGeminiLegacyJSONFile(path string, cutoff time.Time, ps *parseStats) {
+	info, err := os.Stat(path)
+	if err != nil || info.ModTime().Before(cutoff) || info.Size() > 25*1024*1024 {
+		return
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return
+	}
+	var doc struct {
+		Messages []map[string]any `json:"messages"`
+	}
+	if json.Unmarshal(raw, &doc) != nil {
+		return
+	}
+	for _, m := range doc.Messages {
+		toks, _ := m["tokens"].(map[string]any)
+		if toks == nil {
+			continue
+		}
+		inTok := firstInt64(toks, "input", "input_tokens")
+		outTok := firstInt64(toks, "output", "output_tokens") + firstInt64(toks, "thoughts")
+		cached := firstInt64(toks, "cached")
+		if inTok+outTok+cached <= 0 {
+			continue
+		}
+		ts := extractTimestamp(m, info.ModTime())
+		if ts.Before(cutoff) {
+			continue
+		}
+		model, _ := m["model"].(string)
+		if model == "" {
+			model = "gemini-2.5-pro"
+		}
+		ps.records = append(ps.records, usageRecord{
+			source:          "gemini",
+			model:           model,
+			ts:              ts,
+			input:           inTok,
+			output:          outTok,
+			cacheRead:       cached,
+			costUSD:         pricing.EstimateCostUSD(model, inTok, outTok, cached, 0),
+			cacheSavingsUSD: pricing.EstimateCacheSavingsUSD(model, cached),
+		})
+	}
+}
+
+// --- Shared helpers ---
+
+func newLineScanner(f *os.File) *bufio.Scanner {
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 64*1024), 4*1024*1024)
+	return sc
 }
 
 func addRec(w *WindowStats, r usageRecord) {
 	w.CostUSD += r.costUSD
+	w.CacheSavingsUSD += r.cacheSavingsUSD
 	w.InputTokens += r.input
 	w.OutputTokens += r.output
 	w.CacheReadTokens += r.cacheRead
@@ -181,7 +617,7 @@ func addRec(w *WindowStats, r usageRecord) {
 	w.Requests++
 }
 
-func collectJSONL(root string) []string {
+func collectFiles(root, suffix string) []string {
 	var files []string
 	info, err := os.Stat(root)
 	if err != nil || !info.IsDir() {
@@ -191,115 +627,12 @@ func collectJSONL(root string) []string {
 		if err != nil {
 			return nil
 		}
-		if !d.IsDir() && strings.HasSuffix(d.Name(), ".jsonl") {
+		if !d.IsDir() && strings.HasSuffix(d.Name(), suffix) {
 			files = append(files, p)
 		}
 		return nil
 	})
 	return files
-}
-
-func parseJSONLFile(path, source string, cutoff time.Time) []usageRecord {
-	info, err := os.Stat(path)
-	if err != nil || info.ModTime().Before(cutoff) {
-		return nil
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		return nil
-	}
-	defer f.Close()
-
-	var out []usageRecord
-	sc := bufio.NewScanner(f)
-	// Support large JSONL lines (up to 4MB)
-	sc.Buffer(make([]byte, 64*1024), 4*1024*1024)
-
-	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
-		if len(line) < 2 || line[0] != '{' {
-			continue
-		}
-		var raw map[string]any
-		if err := json.Unmarshal([]byte(line), &raw); err != nil {
-			continue
-		}
-		rec, ok := extractUsage(raw, source, info.ModTime())
-		if ok && !rec.ts.Before(cutoff) {
-			out = append(out, rec)
-		}
-	}
-	return out
-}
-
-func extractUsage(obj map[string]any, source string, fallback time.Time) (usageRecord, bool) {
-	usage := findUsageMap(obj)
-	if usage == nil {
-		return usageRecord{}, false
-	}
-
-	inTok := firstInt64(usage, "input_tokens", "prompt_tokens")
-	outTok := firstInt64(usage, "output_tokens", "completion_tokens")
-	cacheRead := firstInt64(usage, "cache_read_input_tokens", "cached_input_tokens")
-	cacheWrite := firstInt64(usage, "cache_creation_input_tokens")
-
-	if inTok+outTok+cacheRead+cacheWrite <= 0 {
-		return usageRecord{}, false
-	}
-
-	model := extractModel(obj, source)
-	ts := extractTimestamp(obj, fallback)
-	cost := pricing.EstimateCostUSD(model, inTok, outTok, cacheRead, cacheWrite)
-
-	return usageRecord{
-		source:     source,
-		model:      model,
-		ts:         ts,
-		input:      inTok,
-		output:     outTok,
-		cacheRead:  cacheRead,
-		cacheWrite: cacheWrite,
-		costUSD:    cost,
-	}, true
-}
-
-func findUsageMap(obj map[string]any) map[string]any {
-	if msg, ok := obj["message"].(map[string]any); ok {
-		if u, ok := msg["usage"].(map[string]any); ok {
-			return u
-		}
-	}
-	if u, ok := obj["usage"].(map[string]any); ok {
-		return u
-	}
-	if payload, ok := obj["payload"].(map[string]any); ok {
-		if info, ok := payload["info"].(map[string]any); ok {
-			if u, ok := info["last_token_usage"].(map[string]any); ok {
-				return u
-			}
-		}
-	}
-	return nil
-}
-
-func extractModel(obj map[string]any, source string) string {
-	if msg, ok := obj["message"].(map[string]any); ok {
-		if m, ok := msg["model"].(string); ok && m != "" {
-			return m
-		}
-	}
-	if m, ok := obj["model"].(string); ok && m != "" {
-		return m
-	}
-	if payload, ok := obj["payload"].(map[string]any); ok {
-		if m, ok := payload["model"].(string); ok && m != "" {
-			return m
-		}
-	}
-	if source == "claude" {
-		return "claude-sonnet-4"
-	}
-	return "codex"
 }
 
 func extractTimestamp(obj map[string]any, fallback time.Time) time.Time {
@@ -348,6 +681,13 @@ func firstInt64(m map[string]any, keys ...string) int64 {
 		}
 	}
 	return 0
+}
+
+func max0(v int64) int64 {
+	if v < 0 {
+		return 0
+	}
+	return v
 }
 
 func round2(v float64) float64 { return math.Round(v*100) / 100 }

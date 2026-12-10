@@ -15,42 +15,61 @@ import (
 	"github.com/ArturInspector/unburn/internal/ui"
 )
 
-// Server exposes the local dashboard and Chrome Extension sync API on 127.0.0.1:4242.
+// Server exposes the local dashboard, live SSE stream, and Chrome Extension sync API on 127.0.0.1:4242.
 type Server struct {
 	Store    *store.Store
 	ScanOpts scanner.Options
 
 	mu       sync.RWMutex
 	lastScan scanner.Result
+
+	sseMu   sync.Mutex
+	clients map[chan []byte]struct{}
 }
 
-// OverviewPayload is returned by GET /api/overview.
+// OverviewPayload is returned by GET /api/overview and pushed via SSE /api/events.
 type OverviewPayload struct {
-	Version             string            `json:"version"`
-	Platform            string            `json:"platform"`
-	Scan                scanner.Result    `json:"scan"`
+	Version             string               `json:"version"`
+	Platform            string               `json:"platform"`
+	Scan                scanner.Result       `json:"scan"`
 	Subscriptions       []store.EvaluatedSub `json:"subscriptions"`
-	Alerts              []store.Alert     `json:"alerts"`
-	Summary             store.Summary     `json:"summary"`
-	Queue               []store.QueueTask `json:"queue"`
-	Presets             []pricing.Preset  `json:"presets"`
-	ExtensionConnected  bool              `json:"extension_connected"`
-	ExtensionLastPingAt int64             `json:"extension_last_ping_at,omitempty"`
+	Alerts              []store.Alert        `json:"alerts"`
+	Summary             store.Summary        `json:"summary"`
+	Queue               []store.QueueTask    `json:"queue"`
+	Presets             []pricing.Preset     `json:"presets"`
+	ExtensionConnected  bool                 `json:"extension_connected"`
+	ExtensionLastPingAt int64                `json:"extension_last_ping_at,omitempty"`
 }
 
 func New(st *store.Store, scanOpts scanner.Options) *Server {
 	srv := &Server{
 		Store:    st,
 		ScanOpts: scanOpts,
+		clients:  make(map[chan []byte]struct{}),
 	}
 	srv.lastScan = scanner.ScanLocalLogs(scanOpts)
 	return srv
 }
 
-// StartScheduler runs a 60s background loop for rescanning CLI logs and firing Auto-Burn triggers.
+func (s *Server) broadcastOverview() {
+	b, err := json.Marshal(s.Overview())
+	if err != nil {
+		return
+	}
+	s.sseMu.Lock()
+	defer s.sseMu.Unlock()
+	for ch := range s.clients {
+		select {
+		case ch <- b:
+		default:
+		}
+	}
+}
+
+// StartScheduler runs a 15s background loop for live log rescanning, SSE push, and Auto-Burn triggers.
 func (s *Server) StartScheduler(stop <-chan struct{}) {
 	go func() {
-		ticker := time.NewTicker(60 * time.Second)
+		ticker := time.NewTicker(15 * time.Second)
 		defer ticker.Stop()
 		for {
 			select {
@@ -62,6 +81,7 @@ func (s *Server) StartScheduler(stop <-chan struct{}) {
 				s.lastScan = res
 				s.mu.Unlock()
 				s.Store.CheckAutoBurnTriggers(res, time.Now())
+				s.broadcastOverview()
 			}
 		}
 	}()
@@ -77,7 +97,7 @@ func (s *Server) Overview() OverviewPayload {
 	connected := st.ExtensionLastPingAt > 0 && time.Since(time.Unix(st.ExtensionLastPingAt, 0)) < 30*time.Minute
 
 	return OverviewPayload{
-		Version:             "0.1.0",
+		Version:             "0.2.0",
 		Platform:            runtime.GOOS + "/" + runtime.GOARCH,
 		Scan:                scan,
 		Subscriptions:       eval.Subscriptions,
@@ -102,6 +122,51 @@ func (s *Server) Handler() http.Handler {
 		_, _ = w.Write(ui.IndexHTML)
 	})
 
+	// Live Server-Sent Events stream for instant dashboard updates without page refresh
+	mux.HandleFunc("/api/events", func(w http.ResponseWriter, r *http.Request) {
+		flusher, ok := w.(http.Flusher)
+		if !ok {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "streaming unsupported"})
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.Header().Set("Cache-Control", "no-cache")
+		w.Header().Set("Connection", "keep-alive")
+
+		ch := make(chan []byte, 4)
+		s.sseMu.Lock()
+		s.clients[ch] = struct{}{}
+		s.sseMu.Unlock()
+
+		defer func() {
+			s.sseMu.Lock()
+			delete(s.clients, ch)
+			s.sseMu.Unlock()
+		}()
+
+		// Send immediate initial snapshot
+		if b, err := json.Marshal(s.Overview()); err == nil {
+			fmt.Fprintf(w, "data: %s\n\n", b)
+			flusher.Flush()
+		}
+
+		keepalive := time.NewTicker(25 * time.Second)
+		defer keepalive.Stop()
+
+		for {
+			select {
+			case <-r.Context().Done():
+				return
+			case msg := <-ch:
+				fmt.Fprintf(w, "data: %s\n\n", msg)
+				flusher.Flush()
+			case <-keepalive.C:
+				fmt.Fprint(w, ": ping\n\n")
+				flusher.Flush()
+			}
+		}
+	})
+
 	mux.HandleFunc("/api/overview", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
@@ -119,6 +184,7 @@ func (s *Server) Handler() http.Handler {
 		s.mu.Lock()
 		s.lastScan = res
 		s.mu.Unlock()
+		s.broadcastOverview()
 		writeJSON(w, http.StatusOK, s.Overview())
 	})
 
@@ -137,6 +203,7 @@ func (s *Server) Handler() http.Handler {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 			return
 		}
+		s.broadcastOverview()
 		writeJSON(w, http.StatusCreated, sub)
 	})
 
@@ -150,6 +217,7 @@ func (s *Server) Handler() http.Handler {
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": "subscription not found"})
 			return
 		}
+		s.broadcastOverview()
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	})
 
@@ -168,6 +236,7 @@ func (s *Server) Handler() http.Handler {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 			return
 		}
+		s.broadcastOverview()
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "entry": wt})
 	})
 
@@ -186,6 +255,7 @@ func (s *Server) Handler() http.Handler {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 			return
 		}
+		s.broadcastOverview()
 		writeJSON(w, http.StatusCreated, task)
 	})
 
@@ -202,6 +272,7 @@ func (s *Server) Handler() http.Handler {
 				writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 				return
 			}
+			s.broadcastOverview()
 			writeJSON(w, http.StatusOK, task)
 			return
 		}
@@ -210,6 +281,7 @@ func (s *Server) Handler() http.Handler {
 				writeJSON(w, http.StatusNotFound, map[string]string{"error": "task not found"})
 				return
 			}
+			s.broadcastOverview()
 			writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 			return
 		}
@@ -219,10 +291,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/share-card", func(w http.ResponseWriter, r *http.Request) {
 		ov := s.Overview()
 		text := fmt.Sprintf(
-			"My AI Subscription Audit (via Unburn):\n• Monthly plans: $%.0f/mo across %d AI tools\n• Real extracted value: ~$%.2f\n• Burned / unused: $%.2f (%d%%)\nStop burning paid AI limits -> github.com/ArturInspector/unburn",
+			"My AI Subscription Audit (via Unburn):\n• Monthly plans: $%.0f/mo across %d AI tools\n• Real extracted value: ~$%.2f (prompt cache saved $%.2f)\n• Burned / unused: $%.2f (%d%%)\nStop burning paid AI limits -> github.com/ArturInspector/unburn",
 			ov.Summary.TotalMonthlyUSD,
 			len(ov.Subscriptions),
 			ov.Summary.TotalExtractedUSD,
+			ov.Scan.TotalCacheSavings30d,
 			ov.Summary.TotalWastedUSD,
 			ov.Summary.WastePct,
 		)

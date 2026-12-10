@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Unburn — AI Subscription & Limit Optimizer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Stop burning paid AI subscriptions. Tracks Higgsfield, Claude, ChatGPT, Runway, Kling, Midjourney, Cursor & ElevenLabs locally with pre-renewal alerts.",
   "permissions": [
     "storage",

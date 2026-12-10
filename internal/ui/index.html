@@ -103,6 +103,7 @@
     <div class="brand">
       <span>🔥 UNBURN</span>
       <span class="pill" id="platformPill">loading...</span>
+      <span class="pill" id="livePill">● SSE connecting</span>
       <span class="pill" id="extPill">Extension: waiting</span>
     </div>
     <div class="row">
@@ -130,7 +131,16 @@
       <div class="stat">
         <div class="label">Local CLI API-Equiv (30d)</div>
         <div class="val" id="statCLI">$0</div>
+        <div class="muted" id="statCacheSaved" style="margin-top:4px;">Cache saved: $0</div>
       </div>
+    </div>
+
+    <div class="card" style="padding:14px 18px;">
+      <h2 style="margin-bottom:8px;">
+        <span>14-Day Local CLI Burn (Claude Code + Codex + Gemini)</span>
+        <span class="muted" id="dedupNote"></span>
+      </h2>
+      <div id="chart14d" style="display:flex;align-items:flex-end;gap:6px;height:78px;padding-top:8px;"></div>
     </div>
 
     <div class="tabs">
@@ -177,8 +187,9 @@
         <div class="stack">
           <input id="qTitle" placeholder="Task title (e.g. Generate unit tests for src/)" />
           <select id="qSource">
-            <option value="claude">Trigger on Claude Code 5h window</option>
-            <option value="codex">Trigger on Codex CLI 5h window</option>
+            <option value="claude">Trigger on Claude Code 5h block</option>
+            <option value="codex">Trigger on Codex CLI 5h block</option>
+            <option value="gemini">Trigger on Gemini CLI 5h block</option>
             <option value="shell">Manual / Shell command</option>
           </select>
           <input id="qCwd" placeholder="Working directory (blank = current dir)" />
@@ -239,6 +250,24 @@
       $("statExtracted").textContent = `$${overview.summary.total_extracted_usd.toFixed(2)}`;
       $("statWasted").textContent = `$${overview.summary.total_wasted_usd.toFixed(2)} (${overview.summary.waste_pct}%)`;
       $("statCLI").textContent = `$${overview.scan.total_api_equiv_30d_usd.toFixed(2)}`;
+      $("statCacheSaved").textContent = `Prompt cache saved: $${(overview.scan.total_cache_savings_30d_usd || 0).toFixed(2)}`;
+      $("dedupNote").textContent = overview.scan.total_deduplicated_lines
+        ? `${overview.scan.total_deduplicated_lines} duplicate stream chunks removed`
+        : `Zero duplicate chunks`;
+
+      // 14-day daily bar chart
+      const days = overview.scan.daily_14d || [];
+      const maxVal = Math.max(1, ...days.map((d) => d.cost_usd));
+      $("chart14d").innerHTML = days
+        .map((d) => {
+          const h = Math.max(4, Math.round((d.cost_usd / maxVal) * 62));
+          const lbl = d.date.slice(5);
+          return `<div title="${d.date}: $${d.cost_usd.toFixed(2)} (${d.requests} reqs, cache saved $${d.cache_savings_usd.toFixed(2)})" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;">
+            <div style="width:100%;height:${h}px;background:${d.cost_usd > 0 ? 'var(--accent)' : '#232330'};border-radius:5px 5px 2px 2px;"></div>
+            <span style="font-size:10px;color:var(--muted);">${lbl}</span>
+          </div>`;
+        })
+        .join("");
 
       // Alerts
       $("alertsArea").innerHTML = (overview.alerts || [])
@@ -276,10 +305,11 @@
         .map((s) => {
           const pct = Math.min(100, s.utilization_pct);
           const barCls = s.verdict === "WINNING" || s.verdict === "OK" ? "" : s.verdict === "UNDERUSED" ? "warn" : "bad";
+          const burnedDelta = s.credits_burned_recent ? ` (-${s.credits_burned_recent} burned)` : "";
           const liveInfo = s.detected_credits_raw
-            ? ` · Live credits: <b>${s.detected_credits_raw}</b>`
+            ? ` · Live credits: <b>${s.detected_credits_raw}</b>${burnedDelta}`
             : s.window_5h_remaining_min !== null && s.window_5h_remaining_min !== undefined
-            ? ` · 5h window: <b>${s.window_5h_pct}%</b> (resets in ${s.window_5h_remaining_min}m)`
+            ? ` · 5h block: <b>${s.window_5h_pct}%</b> (resets in ${s.window_5h_remaining_min}m)`
             : "";
           return `
           <div class="sub-row">
@@ -306,9 +336,11 @@
       // CLI summary
       const cl = overview.scan.by_source.claude;
       const cx = overview.scan.by_source.codex;
+      const gm = overview.scan.by_source.gemini;
       $("cliSummary").innerHTML = `
-        <div style="margin-bottom:6px;"><b>Claude Code:</b> ${cl.scanned_files} log files · 30d API-equiv $${cl.window_30d.cost_usd.toFixed(2)} · 5h $${cl.window_5h.cost_usd.toFixed(2)}</div>
-        <div><b>Codex CLI:</b> ${cx.scanned_files} log files · 30d API-equiv $${cx.window_30d.cost_usd.toFixed(2)} · 5h $${cx.window_5h.cost_usd.toFixed(2)}</div>
+        <div style="margin-bottom:6px;"><b>Claude Code:</b> ${cl.scanned_files} files · 30d $${cl.window_30d.cost_usd.toFixed(2)} · 5h block $${cl.window_5h.cost_usd.toFixed(2)} · peak $${cl.observed_block_peak_usd.toFixed(2)}</div>
+        <div style="margin-bottom:6px;"><b>Codex CLI:</b> ${cx.scanned_files} files · 30d $${cx.window_30d.cost_usd.toFixed(2)} · 5h block $${cx.window_5h.cost_usd.toFixed(2)}</div>
+        <div><b>Gemini CLI:</b> ${gm.scanned_files} files · 30d $${gm.window_30d.cost_usd.toFixed(2)} · 5h block $${gm.window_5h.cost_usd.toFixed(2)}</div>
       `;
 
       // Queue list
@@ -405,7 +437,26 @@
       refresh();
     });
 
+    function connectSSE() {
+      const es = new EventSource("/api/events");
+      es.onopen = () => {
+        $("livePill").textContent = "● Live SSE";
+        $("livePill").className = "pill ok";
+      };
+      es.onmessage = (ev) => {
+        try {
+          overview = JSON.parse(ev.data);
+          render();
+        } catch {}
+      };
+      es.onerror = () => {
+        $("livePill").textContent = "● Reconnecting...";
+        $("livePill").className = "pill warn";
+      };
+    }
+
     refresh();
+    connectSSE();
   </script>
 </body>
 </html>

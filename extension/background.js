@@ -59,12 +59,15 @@ async function recordActivity(domain, activeSeconds, detectedCredits = null, det
   if (!dom) return;
 
   const st = await getStore();
-  const cur = st.activity[dom] || { activeSec30d: 0, lastSeenAt: 0, detectedCredits: null, detectedCreditsRaw: "" };
+  const cur = st.activity[dom] || { activeSec30d: 0, lastSeenAt: 0, detectedCredits: null, detectedCreditsRaw: "", dailyCredits: {} };
   cur.activeSec30d += activeSeconds;
   cur.lastSeenAt = Date.now();
   if (detectedCredits !== null && detectedCredits !== undefined) {
     cur.detectedCredits = detectedCredits;
     cur.detectedCreditsRaw = detectedCreditsRaw;
+    if (!cur.dailyCredits) cur.dailyCredits = {};
+    const dayKey = new Date().toISOString().slice(0, 10);
+    cur.dailyCredits[dayKey] = detectedCredits;
   }
   st.activity[dom] = cur;
   await chrome.storage.local.set({ activity: st.activity });

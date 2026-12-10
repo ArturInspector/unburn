@@ -43,6 +43,7 @@ var modelRates = []ModelRate{
 	{Match: "gemini-2.5-pro", Input: 1.25, Output: 10.0, CacheRead: 0.31, CacheWrite: 1.25},
 	{Match: "gemini-2.5-flash", Input: 0.15, Output: 0.6, CacheRead: 0.0375, CacheWrite: 0.15},
 	{Match: "gemini-3", Input: 1.5, Output: 10.0, CacheRead: 0.35, CacheWrite: 1.5},
+	{Match: "gemini", Input: 1.25, Output: 5.0, CacheRead: 0.25, CacheWrite: 1.25},
 }
 
 var fallbackRate = ModelRate{Input: 2.5, Output: 10.0, CacheRead: 0.3, CacheWrite: 3.0}
@@ -65,6 +66,19 @@ func EstimateCostUSD(model string, input, output, cacheRead, cacheWrite int64) f
 		float64(output)*r.Output +
 		float64(cacheRead)*r.CacheRead +
 		float64(cacheWrite)*r.CacheWrite) / 1_000_000.0
+}
+
+// EstimateCacheSavingsUSD computes how much money prompt caching saved compared to uncached input.
+func EstimateCacheSavingsUSD(model string, cacheRead int64) float64 {
+	if cacheRead <= 0 {
+		return 0
+	}
+	r := RateForModel(model)
+	diff := r.Input - r.CacheRead
+	if diff <= 0 {
+		return 0
+	}
+	return (float64(cacheRead) * diff) / 1_000_000.0
 }
 
 // Presets lists major AI subscriptions supported out of the box (CLI + Web).
@@ -103,6 +117,11 @@ var Presets = []Preset{
 		ID: "chatgpt-plus", Name: "ChatGPT Plus ($20)", Provider: "openai", Category: "chat",
 		MonthlyUSD: 20, CLISource: "codex", Domains: []string{"chatgpt.com"}, ManageURL: "https://chatgpt.com/#settings/Subscription",
 		EstimatedWindowBudgetUSD: 5,
+	},
+	{
+		ID: "gemini-ai-pro", Name: "Google AI Pro ($20)", Provider: "gemini", Category: "coding",
+		MonthlyUSD: 20, CLISource: "gemini", Domains: []string{"gemini.google.com"}, ManageURL: "https://one.google.com/settings",
+		EstimatedWindowBudgetUSD: 10,
 	},
 	{
 		ID: "cursor-pro", Name: "Cursor Pro ($20)", Provider: "cursor", Category: "coding",
