@@ -67,11 +67,23 @@ func (m *dbusMenu) GetLayout(parentId int32, recursionDepth int32, propertyNames
 	rev := m.item.revision
 	m.item.mu.Unlock()
 
+	atLimit := 0
+	for _, sub := range ov.Subscriptions {
+		if sub.Provider != "antigravity" && sub.UtilizationPct >= 90 {
+			atLimit++
+		}
+	}
+	ready := len(ov.Subscriptions) - atLimit
+	headerText := fmt.Sprintf("UNBURN  %d/%d READY", ready, len(ov.Subscriptions))
+	if atLimit > 0 {
+		headerText = fmt.Sprintf("UNBURN  %d/%d READY (%d AT LIMIT)", ready, len(ov.Subscriptions), atLimit)
+	}
+
 	children := []dbus.Variant{
 		dbus.MakeVariant(menuLayout{
 			ID: 1,
 			Props: map[string]dbus.Variant{
-				"label":   dbus.MakeVariant(fmt.Sprintf("UNBURN  $%.2f · %d%% WASTED", ov.Summary.TotalExtractedUSD, ov.Summary.WastePct)),
+				"label":   dbus.MakeVariant(headerText),
 				"enabled": dbus.MakeVariant(false),
 			},
 		}),
@@ -83,14 +95,20 @@ func (m *dbusMenu) GetLayout(parentId int32, recursionDepth int32, propertyNames
 
 	nextID := int32(10)
 	for i, sub := range ov.Subscriptions {
-		if i >= 4 {
+		if i >= 5 {
 			break
 		}
 		name := strings.ToUpper(strings.TrimSpace(strings.Split(sub.Name, "($")[0]))
+		status := fmt.Sprintf("%d%% FREE", 100-sub.UtilizationPct)
+		if sub.Provider == "antigravity" {
+			status = "LIVE"
+		} else if sub.UtilizationPct >= 90 {
+			status = "LIMIT HIT"
+		}
 		children = append(children, dbus.MakeVariant(menuLayout{
 			ID: nextID,
 			Props: map[string]dbus.Variant{
-				"label": dbus.MakeVariant(fmt.Sprintf("%s  $%.0f · %d%%", name, sub.MonthlyUSD, sub.UtilizationPct)),
+				"label": dbus.MakeVariant(fmt.Sprintf("%s  %s", name, status)),
 			},
 		}))
 		nextID++
@@ -102,16 +120,20 @@ func (m *dbusMenu) GetLayout(parentId int32, recursionDepth int32, propertyNames
 			Props: map[string]dbus.Variant{"type": dbus.MakeVariant("separator")},
 		}),
 		dbus.MakeVariant(menuLayout{
+			ID:    98,
+			Props: map[string]dbus.Variant{"label": dbus.MakeVariant("SWAP EXCHANGE ↗")},
+		}),
+		dbus.MakeVariant(menuLayout{
 			ID:    99,
 			Props: map[string]dbus.Variant{"label": dbus.MakeVariant("OPEN MINI WIDGET")},
 		}),
 		dbus.MakeVariant(menuLayout{
 			ID:    100,
-			Props: map[string]dbus.Variant{"label": dbus.MakeVariant("OPEN DASHBOARD ↗")},
+			Props: map[string]dbus.Variant{"label": dbus.MakeVariant("OPEN LIVE VIEW ↗")},
 		}),
 		dbus.MakeVariant(menuLayout{
 			ID:    101,
-			Props: map[string]dbus.Variant{"label": dbus.MakeVariant("RESCAN ACCOUNTS")},
+			Props: map[string]dbus.Variant{"label": dbus.MakeVariant("RESCAN TOOLS")},
 		}),
 	)
 
@@ -139,6 +161,8 @@ func (m *dbusMenu) Event(id int32, eventId string, data dbus.Variant, timestamp 
 		return nil
 	}
 	switch {
+	case id == 98:
+		openURL(m.item.url + "/#swap")
 	case id == 99:
 		openMiniWindow(m.item.url + "/mini")
 	case id == 100:
@@ -253,8 +277,8 @@ func Start(srv *server.Server, dashURL string, stop <-chan struct{}) {
 				"IconPixmap":      {Value: flamePixmap()},
 				"ItemIsMenu":      {Value: true},
 				"Menu":            {Value: dbus.ObjectPath("/MenuBar")},
-				"XAyatanaLabel":   {Value: "UNBURN"},
-				"XAyatanaLabelGuide": {Value: "$999 · 99%"},
+				"XAyatanaLabel":      {Value: "UNBURN"},
+				"XAyatanaLabelGuide": {Value: "9/9 READY"},
 			},
 		}
 		p, err := prop.Export(conn, dbus.ObjectPath("/StatusNotifierItem"), propsSpec)
@@ -303,9 +327,15 @@ func Start(srv *server.Server, dashURL string, stop <-chan struct{}) {
 
 		updateLabel := func() {
 			ov := srv.Overview()
-			lbl := fmt.Sprintf("$%.0f · %d%%", ov.Summary.TotalExtractedUSD, ov.Summary.WastePct)
+			atLim := 0
+			for _, sub := range ov.Subscriptions {
+				if sub.Provider != "antigravity" && sub.UtilizationPct >= 90 {
+					atLim++
+				}
+			}
+			lbl := fmt.Sprintf("%d/%d", len(ov.Subscriptions)-atLim, len(ov.Subscriptions))
 			p.SetMust("org.kde.StatusNotifierItem", "XAyatanaLabel", lbl)
-			_ = conn.Emit(dbus.ObjectPath("/StatusNotifierItem"), "org.kde.StatusNotifierItem.XAyatanaNewLabel", lbl, "$999 · 99%")
+			_ = conn.Emit(dbus.ObjectPath("/StatusNotifierItem"), "org.kde.StatusNotifierItem.XAyatanaNewLabel", lbl, "9/9 READY")
 			item.bumpMenu()
 		}
 		updateLabel()

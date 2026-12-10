@@ -128,13 +128,13 @@ class UnburnIndicator extends PanelMenu.Button {
         if (!live) {
             metricRow.add_child(new St.Label({text: 'DAEMON OFFLINE', style_class: 'unburn-muted'}));
         } else {
+            const atLim = subs.filter(s => s.provider !== 'antigravity' && s.utilization_pct >= 90).length;
             metricRow.add_child(new St.Label({
-                text: `$${Number(summary.total_extracted_usd || 0).toFixed(2)}`,
+                text: `${Math.max(0, subs.length - atLim)}/${subs.length} READY`,
                 style_class: 'unburn-metric-val',
             }));
-            metricRow.add_child(new St.Label({text: '·', style_class: 'unburn-metric-dot'}));
             metricRow.add_child(new St.Label({
-                text: `${Math.round(summary.waste_pct || 0)}%`,
+                text: atLim > 0 ? `${atLim} LIMIT` : 'OK',
                 style_class: 'unburn-metric-pct',
             }));
         }

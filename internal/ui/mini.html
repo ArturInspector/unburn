@@ -13,6 +13,8 @@
       --border: #2A2A31;
       --text: #F5F5F5;
       --muted: #8A8A94;
+      --green: #34D399;
+      --red: #EF4444;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -27,22 +29,29 @@
     .icon-btn { background: transparent; border: none; color: var(--muted); cursor: pointer; font-size: 14px; padding: 2px 4px; }
     .icon-btn:hover { color: var(--text); }
     .hero { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 14px; border-bottom: 1px solid #1C1C21; margin-bottom: 12px; }
-    .hero-val { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.05; }
+    .hero-val { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.05; }
     .hero-lbl { margin-top: 4px; font-size: 10px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
     .hero-r { text-align: right; }
-    .hero-pct { font-size: 21px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; line-height: 1.05; }
+    .hero-pct { font-size: 20px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; line-height: 1.05; }
     .subs { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
     .sub-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 11px; cursor: pointer; }
     .sub-card:hover { border-color: #3a3a44; }
     .sub-top { display: flex; align-items: center; gap: 9px; margin-bottom: 7px; }
     .ico { width: 24px; height: 24px; border-radius: 6px; background: var(--elevated); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0; }
     .ico.claude { background: rgba(255,106,0,0.16); border-color: rgba(255,106,0,0.35); color: var(--accent); }
+    .ico.antigravity { background: rgba(52,211,153,0.16); border-color: rgba(52,211,153,0.35); color: var(--green); }
     .sub-name { font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .sub-pct { font-size: 12px; font-weight: 600; color: #D4D4DC; font-variant-numeric: tabular-nums; }
+    .sub-pct { font-size: 11px; font-weight: 700; color: #D4D4DC; font-variant-numeric: tabular-nums; }
+    .sub-pct.warn { color: var(--red); }
+    .sub-pct.ok { color: var(--green); }
     .track { height: 4px; border-radius: 999px; background: var(--border); overflow: hidden; }
     .fill { height: 100%; border-radius: 999px; background: var(--accent); }
-    .cta { width: 100%; background: var(--accent); border: none; color: #050505; border-radius: 10px; padding: 11px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; font-family: inherit; }
-    .cta:hover { background: #ff7f24; }
+    .fill.danger { background: var(--red); }
+    .fill.good { background: var(--green); }
+    .cta-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .cta { background: var(--accent); border: none; color: #050505; border-radius: 10px; padding: 10px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; cursor: pointer; font-family: inherit; }
+    .cta.sec { background: var(--surface); border: 1px solid var(--border); color: var(--text); }
+    .cta:hover { filter: brightness(1.08); }
   </style>
 </head>
 <body>
@@ -53,34 +62,46 @@
     </div>
     <div>
       <button class="icon-btn" onclick="rescan()" title="Rescan">↻</button>
-      <button class="icon-btn" onclick="openFull()" title="Dashboard">↗</button>
+      <button class="icon-btn" onclick="openFull()" title="Open">↗</button>
     </div>
   </div>
   <div class="hero">
     <div>
-      <div class="hero-val" id="used">$0.00</div>
-      <div class="hero-lbl">USED (ACTIVE)</div>
+      <div class="hero-val" id="ready">0 / 0</div>
+      <div class="hero-lbl">TOOLS READY</div>
     </div>
     <div class="hero-r">
-      <div class="hero-pct" id="pct">0%</div>
-      <div class="hero-lbl">UNUSED</div>
+      <div class="hero-pct" id="freePct">0%</div>
+      <div class="hero-lbl">FREE QUOTA</div>
     </div>
   </div>
   <div class="subs" id="subs"></div>
-  <button class="cta" onclick="openFull()">OPEN DASHBOARD ↗</button>
+  <div class="cta-row">
+    <button class="cta" onclick="openSwap()">SWAP ↗</button>
+    <button class="cta sec" onclick="openFull()">LIVE VIEW</button>
+  </div>
   <script>
     const $ = id => document.getElementById(id);
     function render(d) {
-      $('used').textContent = '$' + Number(d.summary.total_extracted_usd || 0).toFixed(2);
-      $('pct').textContent = Math.round(d.summary.waste_pct || 0) + '%';
-      const list = (d.subscriptions || []).slice(0, 4);
-      $('subs').innerHTML = list.map(s => {
+      const subs = d.subscriptions || [];
+      const atLimit = subs.filter(s => s.provider !== 'antigravity' && s.utilization_pct >= 90).length;
+      $('ready').textContent = `${Math.max(0, subs.length - atLimit)} / ${subs.length}`;
+      const qSubs = subs.filter(s => s.provider !== 'antigravity');
+      const freeAvg = qSubs.length ? Math.round(qSubs.reduce((a, s) => a + Math.max(0, 100 - Number(s.utilization_pct || 0)), 0) / qSubs.length) : 100;
+      $('freePct').textContent = `${freeAvg}%`;
+
+      $('subs').innerHTML = subs.slice(0, 4).map(s => {
         const p = Math.max(0, Math.min(100, Math.round(s.utilization_pct || 0)));
         const name = String(s.name || 'PLAN').replace(/\s*\(\$\d+\)/, '').trim();
-        const isClaude = (s.provider || '').toLowerCase() === 'claude';
-        const ico = isClaude ? `<div class="ico claude">✦</div>` : `<div class="ico">${name.charAt(0).toUpperCase()}</div>`;
-        return `<div class="sub-card" onclick="openFull()"><div class="sub-top">${ico}<div class="sub-name">${name}</div><div class="sub-pct">${p}%</div></div><div class="track"><div class="fill" style="width:${p}%"></div></div></div>`;
-      }).join('') || `<div style="color:var(--muted);font-size:11px;text-align:center;padding:10px">NO PLANS DETECTED</div>`;
+        const prov = (s.provider || '').toLowerCase();
+        const isAgy = prov === 'antigravity';
+        const isLimit = !isAgy && p >= 90;
+        const ico = prov === 'claude' ? `<div class="ico claude">✦</div>` : isAgy ? `<div class="ico antigravity">A</div>` : `<div class="ico">${name.charAt(0).toUpperCase()}</div>`;
+        const lbl = isAgy ? 'LIVE' : isLimit ? 'LIMIT' : `${100 - p}% FREE`;
+        const lblCls = isAgy ? 'sub-pct ok' : isLimit ? 'sub-pct warn' : 'sub-pct';
+        const fillCls = isAgy ? 'fill good' : isLimit ? 'fill danger' : 'fill';
+        return `<div class="sub-card" onclick="openFull()"><div class="sub-top">${ico}<div class="sub-name">${name}</div><div class="${lblCls}">${lbl}</div></div><div class="track"><div class="${fillCls}" style="width:${isAgy ? Math.max(20, p) : p}%"></div></div></div>`;
+      }).join('') || `<div style="color:var(--muted);font-size:11px;text-align:center;padding:10px">NO TOOLS DETECTED</div>`;
     }
     async function load() {
       const r = await fetch('/api/overview');
@@ -91,6 +112,7 @@
       load();
     }
     function openFull() { window.open('/', '_blank'); }
+    function openSwap() { window.open('/#swap', '_blank'); }
     load();
     const es = new EventSource('/api/events');
     es.onmessage = ev => { try { render(JSON.parse(ev.data)); } catch {} };

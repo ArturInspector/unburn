@@ -10,15 +10,12 @@
   <style>
     :root {
       --accent: #FF6A00;
-      --accent-soft: rgba(255, 106, 0, 0.24);
-      --accent-glow: rgba(255, 106, 0, 0.08);
       --bg: #050505;
       --surface: #141417;
       --elevated: #1E1E23;
       --border: #2A2A31;
       --text: #F5F5F5;
       --muted: #8A8A94;
-      --dim: #5E5E68;
       --green: #34D399;
       --red: #EF4444;
     }
@@ -33,13 +30,8 @@
       line-height: 1.4;
     }
 
-    .app {
-      display: grid;
-      grid-template-columns: 224px 1fr;
-      min-height: 100vh;
-    }
+    .app { display: grid; grid-template-columns: 224px 1fr; min-height: 100vh; }
 
-    /* Sidebar */
     .sidebar {
       border-right: 1px solid #1C1C21;
       padding: 22px 14px 18px;
@@ -57,12 +49,7 @@
       letter-spacing: 0.08em;
       color: var(--text);
     }
-    .nav {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      flex: 1;
-    }
+    .nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
     .nav-item {
       display: flex;
       align-items: center;
@@ -90,28 +77,20 @@
     }
     .nav-item svg { width: 15px; height: 15px; opacity: 0.85; flex-shrink: 0; }
     .nav-item.active svg { color: var(--accent); opacity: 1; }
-    .beta-tag {
+    .swap-pill {
       margin-left: auto;
       font-size: 9.5px;
       font-weight: 700;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.07em;
       padding: 2px 6px;
       border-radius: 4px;
-      background: var(--elevated);
-      border: 1px solid var(--border);
-      color: var(--muted);
+      background: rgba(255, 106, 0, 0.18);
+      border: 1px solid rgba(255, 106, 0, 0.42);
+      color: var(--accent);
     }
-    .sidebar-foot {
-      padding-top: 12px;
-      border-top: 1px solid #18181D;
-    }
+    .sidebar-foot { padding-top: 12px; border-top: 1px solid #18181D; }
 
-    /* Main */
-    .main {
-      padding: 28px 34px 44px;
-      max-width: 1020px;
-      width: 100%;
-    }
+    .main { padding: 28px 34px 44px; max-width: 1040px; width: 100%; }
     .page-head {
       display: flex;
       justify-content: space-between;
@@ -119,15 +98,9 @@
       margin-bottom: 22px;
       gap: 12px;
     }
-    .page-title {
-      font-size: 22px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-    }
+    .page-title { font-size: 22px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
     .head-actions { display: flex; align-items: center; gap: 10px; }
 
-    /* Segmented 7D / 30D / 90D control */
     .seg {
       display: inline-flex;
       background: var(--surface);
@@ -157,7 +130,7 @@
       color: var(--text);
       padding: 8px 14px;
       border-radius: 8px;
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 700;
       letter-spacing: 0.06em;
       text-transform: uppercase;
@@ -171,9 +144,9 @@
     .btn:hover { background: var(--elevated); border-color: #3a3a44; }
     .btn.primary { background: var(--accent); border-color: var(--accent); color: #050505; }
     .btn.primary:hover { background: #ff7f24; }
+    .btn.sm { padding: 6px 10px; font-size: 10.5px; }
     .btn.danger { color: var(--red); }
 
-    /* 4 KPI Cards */
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -186,12 +159,14 @@
       border-radius: 12px;
       padding: 16px 18px;
     }
+    .kpi.clickable { cursor: pointer; transition: border-color 0.12s; }
+    .kpi.clickable:hover { border-color: rgba(255, 106, 0, 0.65); }
     .kpi.highlight {
       border-color: rgba(255, 106, 0, 0.72);
       background: linear-gradient(180deg, rgba(255, 106, 0, 0.09) 0%, var(--surface) 100%);
     }
     .kpi-val {
-      font-size: 25px;
+      font-size: 24px;
       font-weight: 700;
       letter-spacing: -0.02em;
       font-variant-numeric: tabular-nums;
@@ -200,7 +175,7 @@
     .kpi.highlight .kpi-val { color: var(--accent); }
     .kpi-label {
       margin-top: 7px;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 500;
       letter-spacing: 0.06em;
       text-transform: uppercase;
@@ -209,54 +184,40 @@
       align-items: center;
       gap: 7px;
     }
-    .waste-pill {
+    .pill {
       display: inline-block;
       background: var(--accent);
       color: #050505;
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 700;
       padding: 1px 6px;
       border-radius: 4px;
-      letter-spacing: 0.03em;
+      letter-spacing: 0.04em;
     }
 
-    /* Bar Chart */
     .chart-box {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 18px 18px 12px;
-      margin-bottom: 24px;
+      padding: 16px 18px 12px;
+      margin-bottom: 22px;
     }
-    .bars {
-      display: grid;
-      grid-template-columns: repeat(14, minmax(0, 1fr));
-      gap: 8px;
-      align-items: end;
-      height: 100px;
-    }
-    .bar-col {
+    .chart-meta {
       display: flex;
-      flex-direction: column;
+      justify-content: space-between;
       align-items: center;
-      justify-content: flex-end;
-      height: 100%;
+      margin-bottom: 12px;
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
     }
-    .bar {
-      width: 100%;
-      border-radius: 4px 4px 2px 2px;
-      background: var(--border);
-      min-height: 5px;
-      transition: height 0.25s ease, background 0.15s;
-    }
+    .bars { display: grid; gap: 8px; align-items: end; height: 92px; }
+    .bar-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+    .bar { width: 100%; border-radius: 4px 4px 2px 2px; background: var(--border); min-height: 5px; transition: height 0.25s ease; }
     .bar.hot { background: var(--accent); }
-    .bar:hover { filter: brightness(1.18); }
-    .bar-labels {
-      display: grid;
-      grid-template-columns: repeat(14, minmax(0, 1fr));
-      gap: 8px;
-      margin-top: 9px;
-    }
+    .bar-labels { display: grid; gap: 8px; margin-top: 9px; }
     .bar-lbl {
       font-size: 10px;
       font-weight: 500;
@@ -268,18 +229,12 @@
       white-space: nowrap;
     }
 
-    /* Subscriptions Section */
-    .section-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 12px;
-    }
+    .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
     .section-title {
       display: flex;
       align-items: center;
       gap: 9px;
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 700;
       letter-spacing: 0.08em;
       text-transform: uppercase;
@@ -295,17 +250,12 @@
       font-variant-numeric: tabular-nums;
     }
 
-    .sub-list {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      overflow: visible;
-    }
+    .sub-list { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: visible; }
     .sub-row {
       display: grid;
-      grid-template-columns: 200px 1fr auto 28px;
+      grid-template-columns: 205px 1fr auto auto 28px;
       align-items: center;
-      gap: 18px;
+      gap: 16px;
       padding: 15px 18px;
       border-bottom: 1px solid #1F1F26;
       position: relative;
@@ -327,6 +277,7 @@
       flex-shrink: 0;
     }
     .sub-ico.claude { background: rgba(255, 106, 0, 0.14); border-color: rgba(255, 106, 0, 0.35); color: var(--accent); }
+    .sub-ico.antigravity { background: rgba(52, 211, 153, 0.14); border-color: rgba(52, 211, 153, 0.35); color: var(--green); }
     .sub-ico.higgsfield { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.35); color: #F87171; }
     .sub-name {
       font-size: 13px;
@@ -337,39 +288,26 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
+    .sub-sub { font-size: 10.5px; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; margin-top: 2px; }
     .sub-center { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
-    .sub-price {
-      font-size: 11.5px;
-      font-weight: 500;
-      letter-spacing: 0.05em;
-      color: #D4D4DC;
-      font-variant-numeric: tabular-nums;
-    }
-    .track {
-      height: 5px;
-      border-radius: 999px;
-      background: var(--border);
-      overflow: hidden;
-      width: 100%;
-    }
-    .fill {
-      height: 100%;
-      border-radius: 999px;
-      background: var(--accent);
-      transition: width 0.3s ease;
-    }
-    .fill.zero { background: #3A3A44; }
-
-    .sub-renew {
+    .sub-status {
       font-size: 11px;
-      font-weight: 500;
+      font-weight: 600;
       letter-spacing: 0.05em;
       text-transform: uppercase;
-      color: var(--muted);
-      white-space: nowrap;
+      color: #D4D4DC;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
       font-variant-numeric: tabular-nums;
     }
-    .sub-renew b { color: var(--text); font-weight: 700; }
+    .sub-status .warn { color: var(--red); }
+    .sub-status .ok { color: var(--green); }
+    .track { height: 5px; border-radius: 999px; background: var(--border); overflow: hidden; width: 100%; }
+    .fill { height: 100%; border-radius: 999px; background: var(--accent); transition: width 0.3s ease; }
+    .fill.danger { background: var(--red); }
+    .fill.good { background: var(--green); }
+    .fill.zero { background: #3A3A44; }
 
     .kebab-btn {
       width: 26px;
@@ -393,7 +331,7 @@
       border: 1px solid var(--border);
       border-radius: 9px;
       padding: 5px;
-      min-width: 160px;
+      min-width: 168px;
       z-index: 50;
       box-shadow: 0 12px 28px rgba(0, 0, 0, 0.7);
       display: none;
@@ -408,7 +346,7 @@
       color: var(--text);
       padding: 7px 10px;
       border-radius: 6px;
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 500;
       letter-spacing: 0.04em;
       text-transform: uppercase;
@@ -419,14 +357,13 @@
     .menu-item:hover { background: var(--elevated); }
     .menu-item.danger { color: var(--red); }
 
-    /* Status badges (components spec) */
     .badge {
       display: inline-flex;
       align-items: center;
       gap: 6px;
       padding: 3px 9px;
       border-radius: 999px;
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 700;
       letter-spacing: 0.06em;
       text-transform: uppercase;
@@ -442,7 +379,6 @@
     .badge.overpaying { border-color: rgba(239, 68, 68, 0.38); color: var(--red); background: rgba(239, 68, 68, 0.09); }
     .badge.overpaying .dot { background: var(--red); }
 
-    /* Secondary views */
     .view { display: none; }
     .view.active { display: block; }
     .panel {
@@ -462,11 +398,10 @@
       gap: 12px;
     }
     .kv-row:last-child { border-bottom: none; }
-    .kv-row .k { color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; font-size: 11.5px; }
+    .kv-row .k { color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; font-size: 11px; }
     .kv-row .v { font-variant-numeric: tabular-nums; font-weight: 500; }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #D4D4DC; }
 
-    /* Modal */
     .modal-bg {
       position: fixed;
       inset: 0;
@@ -485,13 +420,7 @@
       border-radius: 14px;
       padding: 20px;
     }
-    .modal h3 {
-      font-size: 14px;
-      font-weight: 700;
-      letter-spacing: 0.07em;
-      text-transform: uppercase;
-      margin-bottom: 14px;
-    }
+    .modal h3 { font-size: 14px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; margin-bottom: 14px; }
     .field { margin-bottom: 12px; }
     .field label {
       display: block;
@@ -535,25 +464,21 @@
         <span>UNBURN</span>
       </div>
       <nav class="nav">
-        <button class="nav-item active" data-view="dashboard" onclick="switchView('dashboard')">
+        <button class="nav-item active" data-view="live" onclick="switchView('live')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>
-          Dashboard
+          Live
         </button>
-        <button class="nav-item" data-view="subscriptions" onclick="switchView('subscriptions')">
+        <button class="nav-item" data-view="swap" onclick="switchView('swap')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+          Swap <span class="swap-pill" id="navSwapPill">P2P</span>
+        </button>
+        <button class="nav-item" data-view="plans" onclick="switchView('plans')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>
-          Subscriptions
-        </button>
-        <button class="nav-item" data-view="cli" onclick="switchView('cli')">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
-          CLI Usage
+          Plans
         </button>
         <button class="nav-item" data-view="autoburn" onclick="switchView('autoburn')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
           Auto-Burn
-        </button>
-        <button class="nav-item" data-view="swap" onclick="switchView('swap')">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
-          Swap <span class="beta-tag">BETA</span>
         </button>
       </nav>
       <div class="sidebar-foot">
@@ -565,89 +490,61 @@
     </aside>
 
     <main class="main">
-      <!-- DASHBOARD -->
-      <section id="view-dashboard" class="view active">
+      <section id="view-live" class="view active">
         <div class="page-head">
-          <h1 class="page-title">Dashboard</h1>
+          <h1 class="page-title">Live Quotas</h1>
           <div class="head-actions">
             <div class="seg" id="rangeSeg">
-              <button class="seg-btn" data-range="7" onclick="setRange(7)">7D</button>
-              <button class="seg-btn active" data-range="30" onclick="setRange(30)">30D</button>
+              <button class="seg-btn active" data-range="7" onclick="setRange(7)">7D</button>
+              <button class="seg-btn" data-range="30" onclick="setRange(30)">30D</button>
             </div>
+            <button class="btn primary" onclick="switchView('swap')">Open Swap ↗</button>
           </div>
         </div>
 
         <div class="kpi-grid">
           <div class="kpi highlight">
-            <div class="kpi-val" id="kUsed">$0.00</div>
-            <div class="kpi-label" id="kUsedLbl">Used (Active)</div>
+            <div class="kpi-val" id="kReady">0 / 0</div>
+            <div class="kpi-label" id="kReadyLbl">Tools Ready</div>
           </div>
           <div class="kpi">
-            <div class="kpi-val" id="kWasted">$0.00</div>
-            <div class="kpi-label">Wasted <span class="waste-pill" id="kWastePct">0%</span></div>
+            <div class="kpi-val" id="kFree">0%</div>
+            <div class="kpi-label" id="kFreeLbl">Free Capacity</div>
+          </div>
+          <div class="kpi clickable" onclick="switchView('swap')">
+            <div class="kpi-val" id="kSwapNet">+$0.00</div>
+            <div class="kpi-label">Swap Balance <span class="pill" id="kPeersPill">0 PEERS</span></div>
           </div>
           <div class="kpi">
-            <div class="kpi-val" id="kMonthly">$0</div>
-            <div class="kpi-label">Monthly Total</div>
-          </div>
-          <div class="kpi">
-            <div class="kpi-val" id="kCli">$0.00</div>
-            <div class="kpi-label" id="kCliLbl">Local CLI (30D)</div>
+            <div class="kpi-val" id="kActivity">0</div>
+            <div class="kpi-label" id="kActLbl">Events (7D)</div>
           </div>
         </div>
 
         <div class="chart-box">
+          <div class="chart-meta">
+            <span>Daily AI Activity (Claude / Codex / Antigravity)</span>
+            <span id="chartPeakLbl">0 events</span>
+          </div>
           <div class="bars" id="dailyBars"></div>
           <div class="bar-labels" id="dailyLabels"></div>
         </div>
 
         <div class="section-head">
           <div class="section-title">
-            Subscriptions <span class="count-pill" id="subCount">0</span>
+            Your AI Stack <span class="count-pill" id="subCount">0</span>
           </div>
-          <button class="btn" onclick="openSubModal()">+ Add</button>
-        </div>
-        <div class="sub-list" id="dashSubList"></div>
-      </section>
-
-      <!-- SUBSCRIPTIONS -->
-      <section id="view-subscriptions" class="view">
-        <div class="page-head">
-          <h1 class="page-title">Subscriptions</h1>
           <div class="head-actions">
-            <button class="btn" onclick="rescanLocal()">Rescan</button>
-            <button class="btn primary" onclick="openSubModal()">+ Add Subscription</button>
+            <button class="btn sm" onclick="rescanLocal()">Rescan</button>
+            <button class="btn sm" onclick="openSubModal()">+ Add Tool</button>
           </div>
         </div>
-        <div class="sub-list" id="fullSubList"></div>
+        <div class="sub-list" id="liveSubList"></div>
       </section>
 
-      <section id="view-cli" class="view">
-        <div class="page-head">
-          <h1 class="page-title">CLI Usage</h1>
-          <div class="head-actions">
-            <button class="btn" onclick="rescanLocal()">Rescan Logs</button>
-            <button class="btn primary" onclick="copyShare()">Copy Audit</button>
-          </div>
-        </div>
-        <div class="panel" id="cliSummaryPanel"></div>
-        <div class="section-head"><div class="section-title" style="font-size:12px">Providers</div></div>
-        <div class="panel" id="cliProvidersPanel"></div>
-      </section>
-
-      <!-- AUTO-BURN -->
-      <section id="view-autoburn" class="view">
-        <div class="page-head">
-          <h1 class="page-title">Auto-Burn</h1>
-          <button class="btn primary" onclick="openTaskModal()">+ Add Task</button>
-        </div>
-        <div class="panel" id="queuePanel"></div>
-      </section>
-
-      <!-- SWAP (BETA) -->
       <section id="view-swap" class="view">
         <div class="page-head">
-          <h1 class="page-title">Swap <span class="beta-tag" style="vertical-align:middle">BASE L2</span></h1>
+          <h1 class="page-title">Swap Exchange</h1>
           <div class="head-actions">
             <button class="btn" onclick="scanEnvKeys()">Scan Env Keys</button>
             <button class="btn" onclick="exportSettlement()">Export Settle JSON</button>
@@ -658,14 +555,14 @@
         <div class="kpi-grid">
           <div class="kpi highlight">
             <div class="kpi-val" id="swEarned">$0.0000</div>
-            <div class="kpi-label">Gross Earned</div>
+            <div class="kpi-label">Earned</div>
           </div>
           <div class="kpi">
             <div class="kpi-val" id="swNetted">$0.0000</div>
-            <div class="kpi-label">Netted (0% Fee)</div>
+            <div class="kpi-label">Netted 0% Fee</div>
           </div>
           <div class="kpi">
-            <div class="kpi-val" id="swNet">$0.0000</div>
+            <div class="kpi-val" id="swNet">+$0.0000</div>
             <div class="kpi-label">Net Clearing</div>
           </div>
           <div class="kpi">
@@ -674,70 +571,64 @@
           </div>
         </div>
 
-        <div class="panel" style="margin-bottom:14px">
-          <div class="kv-row">
-            <span class="k">Node Wallet (Base L2 · EIP-712)</span>
-            <span class="mono" id="swAddr">0x...</span>
-          </div>
-          <div class="kv-row">
-            <span class="k">Security / Clearing Mode</span>
-            <div style="display:flex;gap:8px;align-items:center">
-              <select id="swTrustMode" onchange="setTrustMode(this.value)" style="width:auto;padding:5px 9px;font-size:11px">
-                <option value="mutual_credit">MUTUAL CREDIT (FRIENDS / SQUAD)</option>
-                <option value="trustless">TRUSTLESS (BASE L2 FREEBALANCE RPC)</option>
-              </select>
-            </div>
-          </div>
-          <div class="kv-row">
-            <span class="k">OpenAI-Compatible Local Router</span>
-            <span class="mono">http://127.0.0.1:4242/v1/chat/completions</span>
-          </div>
-          <div class="kv-row">
-            <span class="k">Blind Relay (NAT Orderbook)</span>
-            <div style="display:flex;gap:6px;align-items:center">
-              <span class="badge" id="swRelayBadge"><span class="dot"></span>OFFLINE</span>
-              <input id="swRelayUrl" placeholder="ws://127.0.0.1:4243/ws" style="width:220px;padding:5px 8px;font-size:11px" />
-              <button class="btn" style="padding:5px 10px" onclick="connectRelay()">Connect</button>
-            </div>
-          </div>
-          <div class="kv-row">
-            <span class="k">Clearing Contract</span>
-            <span class="mono" id="swVault">UnburnVault · Base (8453)</span>
-          </div>
-        </div>
-
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
-          <div class="panel" style="margin-bottom:0">
-            <div class="section-head">
-              <div class="section-title" style="font-size:12px">My Shared API Pool</div>
-              <button class="btn" style="padding:5px 10px" onclick="openOfferModal()">+ Offer API</button>
-            </div>
-            <div id="swOffers"></div>
-          </div>
-          <div class="panel" style="margin-bottom:0">
-            <div class="section-head">
-              <div class="section-title" style="font-size:12px">Connected Peers</div>
-            </div>
-            <div id="swPeers"></div>
-          </div>
-        </div>
-
         <div class="panel">
           <div class="section-head">
-            <div class="section-title" style="font-size:12px">Live P2P Swap Test</div>
-            <span class="mono" id="swRouteMeta" style="color:var(--muted)">EIP-712 signed · 0 gas</span>
+            <div class="section-title" style="font-size:12px">Route Request Via Swap (/v1/chat/completions)</div>
+            <span class="mono" id="swRouteMeta" style="color:var(--muted)">EIP-712 signed | 0 gas</span>
           </div>
-          <div style="display:grid;grid-template-columns:180px 1fr auto;gap:8px;margin-bottom:10px">
+          <div style="display:grid;grid-template-columns:190px 1fr auto;gap:8px;margin-bottom:10px">
             <select id="swModel">
               <option value="claude-sonnet-4">claude-sonnet-4</option>
               <option value="gpt-4o">gpt-4o</option>
               <option value="gemini-2.5-pro">gemini-2.5-pro</option>
               <option value="demo/claude-sonnet">demo/claude-sonnet (0 cost)</option>
             </select>
-            <input id="swPrompt" placeholder="Send a test prompt through /v1/chat/completions..." value="Say hi in 5 words." />
-            <button class="btn primary" onclick="runSwapTest()">Route Swap</button>
+            <input id="swPrompt" placeholder="Send prompt through P2P swap..." value="Say hi in 5 words." />
+            <button class="btn primary" onclick="runSwapTest()">Swap Now</button>
           </div>
           <pre id="swOut" class="mono" style="display:none;background:#0A0A0D;border:1px solid var(--border);border-radius:8px;padding:10px;white-space:pre-wrap;max-height:160px;overflow:auto"></pre>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+          <div class="panel" style="margin-bottom:0">
+            <div class="section-head">
+              <div class="section-title" style="font-size:12px">My Shared API Pool</div>
+              <button class="btn sm" onclick="openOfferModal()">+ Offer API</button>
+            </div>
+            <div id="swOffers"></div>
+          </div>
+          <div class="panel" style="margin-bottom:0">
+            <div class="section-head">
+              <div class="section-title" style="font-size:12px">Peers / Orderbook</div>
+            </div>
+            <div id="swPeers"></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="kv-row">
+            <span class="k">Blind Relay (NAT Orderbook)</span>
+            <div style="display:flex;gap:6px;align-items:center">
+              <span class="badge" id="swRelayBadge"><span class="dot"></span>OFFLINE</span>
+              <input id="swRelayUrl" placeholder="ws://127.0.0.1:4243/ws" style="width:220px;padding:5px 8px;font-size:11px" />
+              <button class="btn sm" onclick="connectRelay()">Connect</button>
+            </div>
+          </div>
+          <div class="kv-row">
+            <span class="k">Security Mode</span>
+            <select id="swTrustMode" onchange="setTrustMode(this.value)" style="width:auto;padding:5px 9px;font-size:11px">
+              <option value="mutual_credit">MUTUAL CREDIT (FRIENDS / SQUAD)</option>
+              <option value="trustless">TRUSTLESS (BASE L2 FREEBALANCE RPC)</option>
+            </select>
+          </div>
+          <div class="kv-row">
+            <span class="k">Node Wallet (Base L2)</span>
+            <span class="mono" id="swAddr">0x...</span>
+          </div>
+          <div class="kv-row">
+            <span class="k">Clearing Contract</span>
+            <span class="mono" id="swVault">UnburnVault (Base 8453)</span>
+          </div>
         </div>
 
         <div class="panel">
@@ -748,7 +639,26 @@
         </div>
       </section>
 
-      <!-- SETTINGS -->
+      <section id="view-plans" class="view">
+        <div class="page-head">
+          <h1 class="page-title">Plans &amp; Billing</h1>
+          <div class="head-actions">
+            <button class="btn" onclick="rescanLocal()">Rescan</button>
+            <button class="btn primary" onclick="openSubModal()">+ Add Plan</button>
+          </div>
+        </div>
+        <div class="panel" id="plansSummary"></div>
+        <div class="sub-list" id="fullSubList"></div>
+      </section>
+
+      <section id="view-autoburn" class="view">
+        <div class="page-head">
+          <h1 class="page-title">Auto-Burn</h1>
+          <button class="btn primary" onclick="openTaskModal()">+ Add Task</button>
+        </div>
+        <div class="panel" id="queuePanel"></div>
+      </section>
+
       <section id="view-settings" class="view">
         <div class="page-head">
           <h1 class="page-title">Settings</h1>
@@ -761,7 +671,7 @@
 
   <div class="modal-bg" id="subModal" onclick="if(event.target===this)closeSubModal()">
     <div class="modal">
-      <h3 id="subModalTitle">Add Subscription</h3>
+      <h3 id="subModalTitle">Add Plan</h3>
       <div class="field" id="presetField">
         <label>Preset</label>
         <select id="presetSelect" onchange="applyPreset()"></select>
@@ -772,11 +682,11 @@
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <div class="field">
-          <label>Price ($/mo)</label>
+          <label>Your Real Price ($/mo)</label>
           <input id="subPrice" type="number" min="0" step="1" />
         </div>
         <div class="field">
-          <label>Renewal Day (1–31)</label>
+          <label>Renewal Day (1-31)</label>
           <input id="subDay" type="number" min="1" max="31" value="1" />
         </div>
       </div>
@@ -791,7 +701,6 @@
     </div>
   </div>
 
-  <!-- Add Auto-Burn Task Modal -->
   <div class="modal-bg" id="taskModal" onclick="if(event.target===this)closeTaskModal()">
     <div class="modal">
       <h3>Add Auto-Burn Task</h3>
@@ -822,7 +731,6 @@
     </div>
   </div>
 
-  <!-- Offer Local API Modal -->
   <div class="modal-bg" id="offerModal" onclick="if(event.target===this)closeOfferModal()">
     <div class="modal">
       <h3>Share Unused API Credits</h3>
@@ -857,17 +765,16 @@
     </div>
   </div>
 
-  <!-- Connect Peer Modal -->
   <div class="modal-bg" id="peerModal" onclick="if(event.target===this)closePeerModal()">
     <div class="modal">
       <h3>Connect Swap Peer</h3>
       <div class="field">
-        <label>Peer Unburn URL (LAN / Tailscale / Tunnel)</label>
+        <label>Peer Unburn URL</label>
         <input id="peerUrl" placeholder="http://127.0.0.1:4243" />
       </div>
       <div class="field">
         <label>Label (optional)</label>
-        <input id="peerName" placeholder="Alex's Anthropic Node" />
+        <input id="peerName" placeholder="Alex Anthropic Node" />
       </div>
       <div class="modal-actions">
         <button class="btn" onclick="closePeerModal()">Cancel</button>
@@ -883,7 +790,7 @@
     let state = null;
     let openMenuId = null;
     let editingSubId = null;
-    let activeRange = 30;
+    let activeRange = 7;
 
     const $ = id => document.getElementById(id);
     const fmtUSD = n => '$' + numFmt2.format(Number(n || 0));
@@ -903,6 +810,20 @@
       closeMenus();
     }
 
+    function jumpToSwapModel(provider) {
+      switchView('swap');
+      const map = { openai: 'gpt-4o', claude: 'claude-sonnet-4', gemini: 'gemini-2.5-pro', antigravity: 'gemini-2.5-pro' };
+      if (map[provider]) $('swModel').value = map[provider];
+      $('swPrompt').focus();
+    }
+
+    function jumpToOffer(provider) {
+      switchView('swap');
+      const map = { claude: 'anthropic', openai: 'openai', gemini: 'gemini' };
+      if (map[provider]) $('offerProv').value = map[provider];
+      openOfferModal();
+    }
+
     function setRange(days) {
       activeRange = days;
       document.querySelectorAll('#rangeSeg .seg-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.range) === days));
@@ -914,52 +835,95 @@
       if (p === 'claude') {
         return `<div class="sub-ico claude"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/></svg></div>`;
       }
+      if (p === 'antigravity') return `<div class="sub-ico antigravity">A</div>`;
       if (p === 'higgsfield') return `<div class="sub-ico higgsfield">H</div>`;
       if (p === 'runway') return `<div class="sub-ico">R</div>`;
       if (p === 'openai') return `<div class="sub-ico">O</div>`;
       if (p === 'gemini') return `<div class="sub-ico">G</div>`;
       if (p === 'cursor') return `<div class="sub-ico">C</div>`;
-      const letter = (sub.name || '?').trim().charAt(0).toUpperCase();
-      return `<div class="sub-ico">${letter}</div>`;
+      return `<div class="sub-ico">${(sub.name || '?').trim().charAt(0).toUpperCase()}</div>`;
     }
 
     function cleanName(name) {
       return String(name || 'PLAN').replace(/\s*\(\$\d+\)/, '').trim();
     }
 
-    function badgeForVerdict(v) {
-      const u = String(v || '').toUpperCase();
-      if (u === 'WINNING' || u === 'OK') return `<span class="badge active"><span class="dot"></span>ACTIVE</span>`;
-      if (u === 'OVERPAYING' || u === 'IDLE') return `<span class="badge overpaying"><span class="dot"></span>${u}</span>`;
-      return `<span class="badge underused"><span class="dot"></span>UNDERUSED</span>`;
+    function sourceStats(sub) {
+      if (!sub.cli_source || !state?.scan?.by_source) return null;
+      return state.scan.by_source[sub.cli_source] || null;
     }
 
-    function renderSubRows(targetId, subs, detailed) {
+    function renderSubRows(targetId, subs, showPriceMode) {
       const el = $(targetId);
       if (!subs || subs.length === 0) {
-        el.innerHTML = `<div style="padding:26px;text-align:center;color:var(--muted);font-size:12px;letter-spacing:0.04em;text-transform:uppercase">No subscriptions detected yet — click Rescan or visit an AI app.</div>`;
+        el.innerHTML = `<div style="padding:26px;text-align:center;color:var(--muted);font-size:12px;letter-spacing:0.04em;text-transform:uppercase">No AI tools detected yet</div>`;
         return;
       }
       el.innerHTML = subs.map(s => {
         const pct = Math.max(0, Math.min(100, Number(s.utilization_pct || 0)));
-        const fillCls = pct === 0 ? 'fill zero' : 'fill';
-        const renewLabel = s.days_until_renewal === 1 ? 'RESETS IN 1 DAY' : `RESETS IN ${s.days_until_renewal} DAYS`;
-        const estTag = s.auto_detected ? `<span class="beta-tag" style="margin-left:6px">EST</span>` : '';
-        const extra = detailed ? `<div style="margin-top:4px">${badgeForVerdict(s.verdict)}</div>` : '';
+        const freePct = Math.max(0, 100 - pct);
+        const src = sourceStats(s);
+        const isAgy = s.provider === 'antigravity';
+        const atLimit = !isAgy && pct >= 90;
+
+        let leftStatus = `${pct}% USED`;
+        let rightStatus = `${freePct}% FREE`;
+        let fillCls = pct === 0 ? 'fill zero' : 'fill';
+        if (atLimit) {
+          leftStatus = `<span class="warn">${pct}% LIMIT HIT</span>`;
+          rightStatus = `RESETS IN ${s.days_until_renewal}D`;
+          fillCls = 'fill danger';
+        } else if (isAgy) {
+          const s7 = src?.window_7d?.requests || 0;
+          const s30 = src?.window_30d?.requests || 0;
+          leftStatus = `<span class="ok">ACTIVE</span>`;
+          rightStatus = `${fmtInt(s7)} SESSIONS (7D) / ${fmtInt(s30)} (30D)`;
+          fillCls = 'fill good';
+        } else if (s.detected_credits_raw) {
+          leftStatus = s.detected_credits_raw;
+          rightStatus = `${s.days_until_renewal}D LEFT`;
+        } else {
+          rightStatus = `${freePct}% FREE | ${s.days_until_renewal}D`;
+        }
+
+        let subtitle = '';
+        if (showPriceMode) {
+          subtitle = s.auto_detected ? `${fmtIntUSD(s.monthly_usd)}/MO (EST)` : `${fmtIntUSD(s.monthly_usd)}/MO`;
+        } else if (s.monthly_usd > 0 && !s.auto_detected) {
+          subtitle = `${fmtIntUSD(s.monthly_usd)}/MO`;
+        } else if (src?.live_quota?.plan_type) {
+          subtitle = src.live_quota.plan_type.toUpperCase();
+        } else {
+          subtitle = 'LOCAL';
+        }
+
+        let actionBtn = '';
+        if (showPriceMode) {
+          actionBtn = `<button class="btn sm" onclick="openEditSub('${s.id}')">Set $</button>`;
+        } else if (atLimit) {
+          actionBtn = `<button class="btn primary sm" onclick="jumpToSwapModel('${s.provider}')">Swap In ↗</button>`;
+        } else if (isAgy) {
+          actionBtn = `<span class="badge active"><span class="dot"></span>LIVE</span>`;
+        } else if (pct < 75) {
+          actionBtn = `<button class="btn sm" onclick="jumpToOffer('${s.provider}')">Share API</button>`;
+        } else {
+          actionBtn = `<button class="btn sm" onclick="switchView('swap')">Swap</button>`;
+        }
+
         return `
           <div class="sub-row">
             <div class="sub-id">
               ${providerIcon(s)}
               <div style="min-width:0">
-                <div class="sub-name">${cleanName(s.name)}${estTag}</div>
-                ${extra}
+                <div class="sub-name">${cleanName(s.name)}</div>
+                <div class="sub-sub">${subtitle}</div>
               </div>
             </div>
             <div class="sub-center">
-              <div class="sub-price">${fmtIntUSD(s.monthly_usd)} / MO</div>
-              <div class="track"><div class="${fillCls}" style="width:${pct}%"></div></div>
+              <div class="sub-status"><span>${leftStatus}</span><span>${rightStatus}</span></div>
+              <div class="track"><div class="${fillCls}" style="width:${isAgy ? Math.max(18, pct) : pct}%"></div></div>
             </div>
-            <div class="sub-renew"><b>${pct}%</b> · ${renewLabel}</div>
+            <div>${actionBtn}</div>
             <div>
               <button class="kebab-btn" onclick="toggleMenu(event, '${s.id}')" title="Actions">⋮</button>
               <div class="menu ${openMenuId === s.id ? 'open' : ''}" id="menu-${s.id}">
@@ -976,47 +940,71 @@
     function renderChart(days) {
       const count = activeRange === 7 ? 7 : 14;
       const list = (days || []).slice(-count);
-      const max = Math.max(1, ...list.map(d => Number(d.cost_usd || 0)));
-      const avg = list.reduce((a, d) => a + Number(d.cost_usd || 0), 0) / Math.max(1, list.length);
+      const max = Math.max(1, ...list.map(d => Number(d.requests || 0)));
+      const avg = list.reduce((a, d) => a + Number(d.requests || 0), 0) / Math.max(1, list.length);
+      const total = list.reduce((a, d) => a + Number(d.requests || 0), 0);
+      $('chartPeakLbl').textContent = `${fmtInt(total)} events in ${count}d`;
       $('dailyBars').style.gridTemplateColumns = `repeat(${list.length || 1}, minmax(0, 1fr))`;
       $('dailyLabels').style.gridTemplateColumns = `repeat(${list.length || 1}, minmax(0, 1fr))`;
       $('dailyBars').innerHTML = list.map(d => {
-        const val = Number(d.cost_usd || 0);
-        const h = val > 0 ? Math.max(10, Math.round((val / max) * 92)) : 6;
+        const val = Number(d.requests || 0);
+        const h = val > 0 ? Math.max(10, Math.round((val / max) * 84)) : 6;
         const isHot = val > 0 && val >= avg * 0.85;
-        return `<div class="bar-col" title="${d.date}: ${fmtUSD(val)} (${fmtInt(d.requests)} reqs)"><div class="bar ${isHot ? 'hot' : ''}" style="height:${h}px"></div></div>`;
+        return `<div class="bar-col" title="${d.date}: ${fmtInt(val)} events"><div class="bar ${isHot ? 'hot' : ''}" style="height:${h}px"></div></div>`;
       }).join('');
       $('dailyLabels').innerHTML = list.map((d, i) => {
         const show = count === 7 || i % 2 === 0;
-        const lbl = show ? fmtShortDate(d.date) : '';
-        return `<div class="bar-lbl">${lbl}</div>`;
+        return `<div class="bar-lbl">${show ? fmtShortDate(d.date) : ''}</div>`;
       }).join('');
     }
 
     function render() {
-      const s = state.summary;
+      const subs = state.subscriptions || [];
+      const atLimitCount = subs.filter(s => s.provider !== 'antigravity' && s.utilization_pct >= 90).length;
+      const readyCount = Math.max(0, subs.length - atLimitCount);
+      $('kReady').textContent = `${readyCount} / ${subs.length}`;
+      $('kReadyLbl').textContent = atLimitCount > 0 ? `${atLimitCount} AT LIMIT (SWAP READY)` : 'ALL TOOLS READY';
+
+      const quotaSubs = subs.filter(s => s.provider !== 'antigravity');
+      const avgFree = quotaSubs.length
+        ? Math.round(quotaSubs.reduce((a, s) => a + Math.max(0, 100 - Number(s.utilization_pct || 0)), 0) / quotaSubs.length)
+        : 100;
+      $('kFree').textContent = `${avgFree}%`;
+      $('kFreeLbl').textContent = 'AVG FREE QUOTA';
+
+      const sw = state.swap || { net_usd: 0, peers: [] };
+      const netPrefix = sw.net_usd >= 0 ? '+$' : '-$';
+      $('kSwapNet').textContent = netPrefix + numFmt2.format(Math.abs(Number(sw.net_usd || 0)));
+      const pCount = (sw.peers || []).length;
+      $('kPeersPill').textContent = `${pCount} PEERS`;
+      $('navSwapPill').textContent = pCount > 0 ? `${pCount} LIVE` : 'P2P';
+
       const sources = Object.values(state.scan.by_source || {});
-      const cli7d = sources.reduce((acc, src) => acc + Number(src.window_7d?.cost_usd || 0), 0);
-      const cliShown = activeRange === 7 ? cli7d : state.scan.total_api_equiv_30d_usd;
+      const act7 = sources.reduce((a, src) => a + Number(src.window_7d?.requests || 0), 0);
+      const act30 = sources.reduce((a, src) => a + Number(src.window_30d?.requests || 0), 0);
+      $('kActivity').textContent = fmtInt(activeRange === 7 ? act7 : act30);
+      $('kActLbl').textContent = `ACTIVITY (${activeRange}D)`;
+      $('subCount').textContent = subs.length;
 
-      $('kUsed').textContent = fmtUSD(s.total_extracted_usd);
-      $('kUsedLbl').textContent = 'USED (ACTIVE)';
-      $('kWasted').textContent = fmtUSD(s.total_wasted_usd);
-      $('kWastePct').textContent = `${s.waste_pct}%`;
-      $('kMonthly').textContent = fmtIntUSD(s.total_monthly_usd);
-      $('kCli').textContent = fmtUSD(cliShown);
-      $('kCliLbl').textContent = `LOCAL CLI (${activeRange}D)`;
-      $('subCount').textContent = state.subscriptions.length;
+      renderChart(state.scan.daily_14d);
+      renderSubRows('liveSubList', subs, false);
+      renderSubRows('fullSubList', subs, true);
 
-      // Render SWAP Desk
+      const confirmedSubs = subs.filter(s => !s.auto_detected);
+      const confirmedTotal = confirmedSubs.reduce((a, s) => a + Number(s.monthly_usd || 0), 0);
+      $('plansSummary').innerHTML = `
+        <div class="kv-row"><span class="k">Confirmed Monthly Spend</span><span class="v">${fmtUSD(confirmedTotal)} / MO</span></div>
+        <div class="kv-row"><span class="k">Tracked Tools</span><span class="v">${subs.length} (${confirmedSubs.length} confirmed)</span></div>
+        <div class="kv-row"><span class="k">Tip</span><span class="v" style="color:var(--muted)">Click Set $ on any tool to enter your real plan price</span></div>
+      `;
+
       if (state.swap) {
-        const sw = state.swap;
         $('swEarned').textContent = '$' + Number(sw.earned_usd || 0).toFixed(4);
         $('swNetted').textContent = '$' + Number(sw.netted_off_chain_usd || 0).toFixed(4);
         $('swNet').textContent = (sw.net_usd >= 0 ? '+$' : '-$') + Math.abs(Number(sw.net_usd || 0)).toFixed(4);
         $('swVouchers').textContent = sw.unsettled_vouchers_count || 0;
         $('swAddr').textContent = sw.address || '0x...';
-        $('swVault').textContent = `UnburnVault (${sw.vault_address}) · Chain ${sw.chain_id}`;
+        $('swVault').textContent = `UnburnVault (${sw.vault_address}) | Chain ${sw.chain_id}`;
         if ($('swTrustMode')) $('swTrustMode').value = sw.trust_mode || 'mutual_credit';
         if ($('swRelayUrl') && document.activeElement !== $('swRelayUrl')) $('swRelayUrl').value = sw.relay_url || '';
         if ($('swRelayBadge')) {
@@ -1028,7 +1016,7 @@
           <div class="kv-row">
             <div>
               <div style="font-weight:700;text-transform:uppercase;font-size:11.5px">${o.provider} <span style="color:var(--accent)">${Number(o.rate_multiplier || 1).toFixed(2)}x</span></div>
-              <div class="mono" style="color:var(--muted);font-size:11px">${o.key_hint || 'local'} · cap $${o.daily_cap_usd}/d</div>
+              <div class="mono" style="color:var(--muted);font-size:11px">${o.key_hint || 'local'} | cap $${o.daily_cap_usd}/d</div>
             </div>
             <span class="badge ${o.share_enabled ? 'active' : 'underused'}"><span class="dot"></span>${o.share_enabled ? 'SHARING' : 'LOCAL ONLY'}</span>
           </div>
@@ -1043,12 +1031,12 @@
           <div class="kv-row">
             <div>
               <div style="font-weight:700;text-transform:uppercase;font-size:11.5px">${p.name}</div>
-              <div class="mono" style="color:var(--muted);font-size:11px">${p.address.slice(0,10)}… · ${provs}</div>
+              <div class="mono" style="color:var(--muted);font-size:11px">${p.address.slice(0,10)}... | ${provs}</div>
             </div>
-            <button class="btn danger" style="padding:4px 8px;font-size:10px" onclick="removePeer('${p.id}')">Drop</button>
+            <button class="btn danger sm" onclick="removePeer('${p.id}')">Drop</button>
           </div>
         `;
-        }).join('') : `<div style="color:var(--muted);font-size:11.5px;text-transform:uppercase">No peers connected.</div>`;
+        }).join('') : `<div style="color:var(--muted);font-size:11.5px;text-transform:uppercase">No peers connected yet.</div>`;
 
         $('swLedger').innerHTML = (sw.ledger && sw.ledger.length) ? sw.ledger.map(l => `
           <div class="kv-row">
@@ -1056,31 +1044,12 @@
               <span class="badge ${l.direction === 'earned' ? 'active' : 'underused'}" style="margin-right:6px"><span class="dot"></span>${l.direction}</span>
               <span class="badge" style="margin-right:8px">${l.status || 'finalized'}</span>
               <span style="font-weight:600;font-size:12px">${l.model}</span>
-              ${l.rate_multiplier ? `<span class="mono" style="color:var(--accent);margin-left:6px">${Number(l.rate_multiplier).toFixed(2)}x</span>` : ''}
             </div>
-            <div class="mono">$${Number(l.cost_usd || 0).toFixed(4)}${l.voucher_r ? ` · ${l.voucher_r.slice(0,10)}…` : ''}</div>
+            <div class="mono">$${Number(l.cost_usd || 0).toFixed(4)}</div>
           </div>
         `).join('') : `<div style="color:var(--muted);font-size:11.5px;text-transform:uppercase">No swap vouchers signed yet.</div>`;
       }
 
-      renderChart(state.scan.daily_14d);
-      renderSubRows('dashSubList', state.subscriptions, false);
-      renderSubRows('fullSubList', state.subscriptions, true);
-
-      const srcList = Object.values(state.scan.by_source || {});
-      $('cliSummaryPanel').innerHTML = `
-        <div class="kv-row"><span class="k">API-Equivalent (30D)</span><span class="v">${fmtUSD(state.scan.total_api_equiv_30d_usd)}</span></div>
-        <div class="kv-row"><span class="k">Prompt Cache Saved</span><span class="v" style="color:var(--green)">${fmtUSD(state.scan.total_cache_savings_30d_usd)}</span></div>
-        <div class="kv-row"><span class="k">Deduplicated Lines</span><span class="v">${fmtInt(state.scan.total_deduplicated_lines || 0)}</span></div>
-      `;
-      $('cliProvidersPanel').innerHTML = srcList.map(src => `
-        <div class="kv-row">
-          <span class="k">${src.source} · ${fmtInt(src.window_30d.requests)} reqs (7d: ${fmtUSD(src.window_7d.cost_usd)})</span>
-          <span class="v">${fmtUSD(src.window_30d.cost_usd)}${src.live_quota ? ` · quota ${Math.round(src.live_quota.used_percent)}% (${src.live_quota.plan_type || 'active'})` : ''}</span>
-        </div>
-      `).join('');
-
-      // Auto-Burn Queue view
       const q = state.queue || [];
       $('queuePanel').innerHTML = q.length ? q.map(t => `
         <div class="kv-row">
@@ -1090,21 +1059,20 @@
           </div>
           <div style="display:flex;gap:8px;align-items:center">
             <span class="badge ${t.status === 'done' ? 'active' : 'underused'}"><span class="dot"></span>${t.status}</span>
-            <button class="btn" onclick="runTask('${t.id}', true)">Dry Run</button>
-            <button class="btn danger" onclick="deleteTask('${t.id}')">Remove</button>
+            <button class="btn sm" onclick="runTask('${t.id}', true)">Dry Run</button>
+            <button class="btn danger sm" onclick="deleteTask('${t.id}')">Remove</button>
           </div>
         </div>
       `).join('') : `<div style="color:var(--muted);font-size:12px;letter-spacing:0.04em;text-transform:uppercase">No Auto-Burn tasks queued.</div>`;
 
-      // Settings view
       $('settingsPanel').innerHTML = `
-        <div class="kv-row"><span class="k">Daemon</span><span class="v" style="color:var(--green)">ONLINE · 127.0.0.1:4242</span></div>
+        <div class="kv-row"><span class="k">Daemon</span><span class="v" style="color:var(--green)">ONLINE | 127.0.0.1:4242</span></div>
         <div class="kv-row"><span class="k">Version</span><span class="v">v${state.version} (${state.platform})</span></div>
         <div class="kv-row"><span class="k">Browser Extension</span><span class="v">${state.extension_connected ? 'CONNECTED' : 'STANDBY'}</span></div>
-        <div class="kv-row"><span class="k">Local State File</span><span class="mono">~/.unburn/state.json</span></div>
+        <div class="kv-row"><span class="k">OpenAI Local Router</span><span class="mono">http://127.0.0.1:4242/v1/chat/completions</span></div>
+        <div class="kv-row"><span class="k">Local State</span><span class="mono">~/.unburn/state.json</span></div>
       `;
 
-      // Populate presets once
       const sel = $('presetSelect');
       if (sel.options.length === 0 && state.presets) {
         sel.innerHTML = state.presets.map(p => `<option value="${p.id}">${p.name}</option>`).join('') + `<option value="custom">Custom...</option>`;
@@ -1124,7 +1092,7 @@
 
     function openSubModal() {
       editingSubId = null;
-      $('subModalTitle').textContent = 'Add Subscription';
+      $('subModalTitle').textContent = 'Add Plan';
       $('presetField').style.display = 'block';
       applyPreset();
       $('subModal').classList.add('open');
@@ -1134,7 +1102,7 @@
       const sub = (state?.subscriptions || []).find(x => x.id === id);
       if (!sub) return;
       editingSubId = id;
-      $('subModalTitle').textContent = 'Edit Subscription';
+      $('subModalTitle').textContent = 'Edit Plan / Price';
       $('presetField').style.display = 'none';
       $('subName').value = cleanName(sub.name);
       $('subPrice').value = sub.monthly_usd;
@@ -1142,16 +1110,57 @@
       $('subDomain').value = (sub.domains || [])[0] || '';
       $('subModal').classList.add('open');
     }
-    function closeSubModal() {
-      editingSubId = null;
-      $('subModal').classList.remove('open');
-    }
+    function closeSubModal() { editingSubId = null; $('subModal').classList.remove('open'); }
     function openTaskModal() { $('taskModal').classList.add('open'); }
     function closeTaskModal() { $('taskModal').classList.remove('open'); }
     function openOfferModal() { $('offerModal').classList.add('open'); }
     function closeOfferModal() { $('offerModal').classList.remove('open'); }
     function openPeerModal() { $('peerModal').classList.add('open'); }
     function closePeerModal() { $('peerModal').classList.remove('open'); }
+
+    function applyPreset() {
+      const id = $('presetSelect').value;
+      const p = (state?.presets || []).find(x => x.id === id);
+      if (!p) return;
+      $('subName').value = cleanName(p.name);
+      $('subPrice').value = p.monthly_usd;
+      $('subDomain').value = (p.domains || [])[0] || '';
+    }
+
+    async function saveSub() {
+      if (editingSubId) {
+        await fetch('/api/subscriptions/' + editingSubId, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: $('subName').value,
+            monthly_usd: Number($('subPrice').value),
+            renewal_day: Number($('subDay').value || 1),
+            domain: $('subDomain').value
+          })
+        });
+      } else {
+        await fetch('/api/subscriptions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            preset_id: $('presetSelect').value,
+            name: $('subName').value,
+            monthly_usd: Number($('subPrice').value),
+            renewal_day: Number($('subDay').value || 1),
+            domain: $('subDomain').value
+          })
+        });
+      }
+      closeSubModal();
+      refresh();
+    }
+
+    async function deleteSub(id) {
+      openMenuId = null;
+      await fetch('/api/subscriptions/' + id, { method: 'DELETE' });
+      refresh();
+    }
 
     async function saveOffer() {
       await fetch('/api/swap/offers', {
@@ -1223,7 +1232,7 @@
     async function runSwapTest() {
       const out = $('swOut');
       out.style.display = 'block';
-      out.textContent = 'Signing EIP-712 voucher & routing via P2P...';
+      out.textContent = 'Signing EIP-712 voucher and routing via P2P...';
       const r = await fetch('/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Unburn-Route': 'swap' },
@@ -1239,7 +1248,7 @@
         const peer = r.headers.get('X-Unburn-Peer') || 'local';
         const cost = r.headers.get('X-Unburn-Cost-USD') || '0';
         const sig = r.headers.get('X-Unburn-Voucher-R') || '';
-        $('swRouteMeta').textContent = `peer ${peer.slice(0,10)}… · $${cost} · r=${sig.slice(0,10)}…`;
+        $('swRouteMeta').textContent = `peer ${peer.slice(0,10)} | $${cost} | r=${sig.slice(0,10)}`;
         out.textContent = data?.choices?.[0]?.message?.content || JSON.stringify(data, null, 2);
       }
       refresh();
@@ -1256,50 +1265,6 @@
       a.click();
       URL.revokeObjectURL(a.href);
       try { await navigator.clipboard.writeText(text); } catch {}
-    }
-
-    function applyPreset() {
-      const id = $('presetSelect').value;
-      const p = (state?.presets || []).find(x => x.id === id);
-      if (!p) return;
-      $('subName').value = cleanName(p.name);
-      $('subPrice').value = p.monthly_usd;
-      $('subDomain').value = (p.domains || [])[0] || '';
-    }
-
-    async function saveSub() {
-      if (editingSubId) {
-        await fetch('/api/subscriptions/' + editingSubId, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            name: $('subName').value,
-            monthly_usd: Number($('subPrice').value),
-            renewal_day: Number($('subDay').value || 1),
-            domain: $('subDomain').value
-          })
-        });
-      } else {
-        await fetch('/api/subscriptions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            preset_id: $('presetSelect').value,
-            name: $('subName').value,
-            monthly_usd: Number($('subPrice').value),
-            renewal_day: Number($('subDay').value || 1),
-            domain: $('subDomain').value
-          })
-        });
-      }
-      closeSubModal();
-      refresh();
-    }
-
-    async function deleteSub(id) {
-      openMenuId = null;
-      await fetch('/api/subscriptions/' + id, { method: 'DELETE' });
-      refresh();
     }
 
     async function addTask() {
@@ -1337,12 +1302,6 @@
       refresh();
     }
 
-    async function copyShare() {
-      const r = await fetch('/api/share-card');
-      const d = await r.json();
-      await navigator.clipboard.writeText(d.text);
-    }
-
     async function refresh() {
       const res = await fetch('/api/overview');
       state = await res.json();
@@ -1358,6 +1317,7 @@
       } catch {}
     }
 
+    if (location.hash === '#swap') switchView('swap');
     refresh();
     connectSSE();
   </script>

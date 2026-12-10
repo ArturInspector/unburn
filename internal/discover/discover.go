@@ -120,6 +120,17 @@ func LocalDisk(homeDir string, scan scanner.Result) []DetectedTool {
 		add("gemini-ai-pro", "gemini", p, "Google AI Pro")
 	}
 
+	agyPaths := []string{
+		filepath.Join(homeDir, ".gemini", "antigravity", "conversations"),
+		filepath.Join(homeDir, ".gemini", "antigravity", "brain"),
+	}
+	if p := firstExisting(agyPaths); p != "" || hasSource(scan, "antigravity") {
+		if p == "" {
+			p = "~/.gemini/antigravity"
+		}
+		add("antigravity", "antigravity", p, "Antigravity")
+	}
+
 	// 4. Cursor IDE
 	cursorPaths := []string{
 		filepath.Join(homeDir, ".cursor"),

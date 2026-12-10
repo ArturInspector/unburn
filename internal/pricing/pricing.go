@@ -130,6 +130,11 @@ var Presets = []Preset{
 		EstimatedWindowBudgetUSD: 10,
 	},
 	{
+		ID: "antigravity", Name: "Antigravity", Provider: "antigravity", Category: "coding",
+		MonthlyUSD: 0, CLISource: "antigravity", Domains: []string{"antigravity.google"}, ManageURL: "https://one.google.com/settings",
+		EstimatedWindowBudgetUSD: 20,
+	},
+	{
 		ID: "cursor-pro", Name: "Cursor Pro ($20)", Provider: "cursor", Category: "coding",
 		MonthlyUSD: 20, Domains: []string{"cursor.com"}, ManageURL: "https://www.cursor.com/settings",
 		EstimatedWindowBudgetUSD: 20,

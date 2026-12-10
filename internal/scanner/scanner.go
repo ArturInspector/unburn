@@ -139,6 +139,10 @@ func ScanLocalLogs(opts Options) Result {
 		"gemini": {
 			filepath.Join(home, ".gemini", "tmp"),
 		},
+		"antigravity": {
+			filepath.Join(home, ".gemini", "antigravity", "conversations"),
+			filepath.Join(home, ".gemini", "antigravity", "brain"),
+		},
 	}
 	for k, v := range opts.ExtraDirs {
 		sourceDirs[k] = v
@@ -156,10 +160,10 @@ func ScanLocalLogs(opts Options) Result {
 		dailyMap[day] = &DailyPoint{Date: day}
 	}
 
-	for _, source := range []string{"claude", "codex", "gemini"} {
+	for _, source := range []string{"claude", "codex", "gemini", "antigravity"} {
 		var ps parseStats
 		scannedFiles := 0
-		seenClaude := make(map[string]int) // dedupKey -> index in ps.records (keep highest-token final chunk)
+		seenClaude := make(map[string]int)
 
 		for _, root := range sourceDirs[source] {
 			switch source {
@@ -187,6 +191,8 @@ func ScanLocalLogs(opts Options) Result {
 						parseGeminiLegacyJSONFile(f, cutoff30d, &ps)
 					}
 				}
+			case "antigravity":
+				scannedFiles += scanAntigravityDir(root, cutoff30d, &ps)
 			}
 		}
 
@@ -821,6 +827,42 @@ func firstInt64(m map[string]any, keys ...string) int64 {
 		}
 	}
 	return 0
+}
+
+func scanAntigravityDir(root string, cutoff time.Time, ps *parseStats) int {
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return 0
+	}
+	count := 0
+	isBrain := filepath.Base(root) == "brain"
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name(), ".") {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil {
+			continue
+		}
+		if isBrain {
+			if !entry.IsDir() {
+				continue
+			}
+		} else if entry.IsDir() {
+			continue
+		}
+		count++
+		mt := info.ModTime()
+		if mt.Before(cutoff) {
+			continue
+		}
+		ps.records = append(ps.records, usageRecord{
+			source: "antigravity",
+			model:  "antigravity",
+			ts:     mt,
+		})
+	}
+	return count
 }
 
 func max0(v int64) int64 {
