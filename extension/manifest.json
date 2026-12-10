@@ -1,0 +1,60 @@
+{
+  "manifest_version": 3,
+  "name": "Unburn — AI Subscription & Limit Optimizer",
+  "version": "0.1.0",
+  "description": "Stop burning paid AI subscriptions. Tracks Higgsfield, Claude, ChatGPT, Runway, Kling, Midjourney, Cursor & ElevenLabs locally with pre-renewal alerts.",
+  "permissions": [
+    "storage",
+    "alarms",
+    "notifications",
+    "tabs"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:4242/*",
+    "https://higgsfield.ai/*",
+    "https://*.higgsfield.ai/*",
+    "https://claude.ai/*",
+    "https://chatgpt.com/*",
+    "https://cursor.com/*",
+    "https://www.cursor.com/*",
+    "https://runwayml.com/*",
+    "https://app.runwayml.com/*",
+    "https://klingai.com/*",
+    "https://app.klingai.com/*",
+    "https://www.midjourney.com/*",
+    "https://elevenlabs.io/*",
+    "https://www.perplexity.ai/*",
+    "https://suno.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://higgsfield.ai/*",
+        "https://*.higgsfield.ai/*",
+        "https://claude.ai/*",
+        "https://chatgpt.com/*",
+        "https://cursor.com/*",
+        "https://www.cursor.com/*",
+        "https://app.runwayml.com/*",
+        "https://app.klingai.com/*",
+        "https://www.midjourney.com/*",
+        "https://elevenlabs.io/*",
+        "https://www.perplexity.ai/*",
+        "https://suno.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "icons": {
+    "128": "icon.png"
+  },
+  "action": {
+    "default_title": "Unburn — AI Subscription Optimizer",
+    "default_icon": "icon.png",
+    "default_popup": "popup.html"
+  }
+}

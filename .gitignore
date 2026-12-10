@@ -1,0 +1,5 @@
+dist/
+unburn
+unburn.exe
+*.log
+.DS_Store

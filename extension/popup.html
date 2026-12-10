@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Unburn</title>
+  <style>
+    body {
+      width: 360px;
+      margin: 0;
+      padding: 14px;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      background: #0b0b10;
+      color: #f4f4f8;
+    }
+    .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .logo { font-weight: 800; font-size: 16px; }
+    .badge { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: #191924; color: #94a3b8; border: 1px solid #2a2a38; }
+    .badge.ok { color: #22c55e; border-color: rgba(34,197,94,.4); }
+    .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .kpi { background: #14141c; border: 1px solid #262635; border-radius: 12px; padding: 10px; }
+    .kpi .l { font-size: 11px; color: #8f8fa6; }
+    .kpi .v { font-size: 18px; font-weight: 800; margin-top: 3px; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+    .tab { flex: 1; background: #14141c; border: 1px solid #262635; color: #9393a8; border-radius: 8px; padding: 6px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .tab.active { background: #232333; color: #fff; border-color: #3f3f58; }
+    .row { background: #14141c; border: 1px solid #262635; border-radius: 11px; padding: 10px; margin-bottom: 8px; font-size: 12px; }
+    .row-h { display: flex; justify-content: space-between; align-items: center; font-weight: 700; margin-bottom: 4px; }
+    .muted { color: #8f8fa6; font-size: 11px; }
+    .btn { width: 100%; background: #ff5c35; color: #fff; border: none; border-radius: 10px; padding: 9px; font-weight: 700; font-size: 12px; cursor: pointer; margin-top: 6px; }
+    .btn.sec { background: #191924; border: 1px solid #2d2d40; }
+    input, select { width: 100%; box-sizing: border-box; background: #0e0e14; border: 1px solid #2a2a3a; color: #fff; border-radius: 8px; padding: 7px 9px; font-size: 12px; margin-bottom: 7px; }
+    .hidden { display: none; }
+    a { color: #93c5fd; text-decoration: none; font-size: 11px; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div class="logo">🔥 UNBURN</div>
+    <span class="badge" id="daemonBadge">Standalone</span>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi">
+      <div class="l">Monthly AI Plans</div>
+      <div class="v" id="kpiTotal">$0</div>
+    </div>
+    <div class="kpi">
+      <div class="l">At Risk / Idle</div>
+      <div class="v" style="color:#ef4444" id="kpiWaste">$0</div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-t="audit">Audit</button>
+    <button class="tab" data-t="add">+ Add Sub</button>
+    <button class="tab" data-t="swap">⇄ Swap</button>
+  </div>
+
+  <div id="p-audit">
+    <div id="list"></div>
+    <button class="btn sec" id="openDashBtn">Open Full Dashboard & Auto-Burn →</button>
+  </div>
+
+  <div id="p-add" class="hidden">
+    <select id="presetSel">
+      <option value="higgsfield.ai|Higgsfield Plus ($59)|59|600|https://higgsfield.ai/pricing">Higgsfield Plus ($59)</option>
+      <option value="claude.ai|Claude Max ($200)|200|0|https://claude.ai/settings/billing">Claude Max ($200)</option>
+      <option value="chatgpt.com|ChatGPT Pro ($200)|200|0|https://chatgpt.com/#settings/Subscription">ChatGPT Pro ($200)</option>
+      <option value="cursor.com|Cursor Pro ($20)|20|0|https://www.cursor.com/settings">Cursor Pro ($20)</option>
+      <option value="app.runwayml.com|Runway Pro ($35)|35|2250|https://app.runwayml.com/settings/billing">Runway Pro ($35)</option>
+      <option value="app.klingai.com|Kling AI ($37)|37|3000|https://app.klingai.com/global/membership/membership-plan">Kling AI ($37)</option>
+      <option value="midjourney.com|Midjourney ($30)|30|15|https://www.midjourney.com/account">Midjourney ($30)</option>
+      <option value="elevenlabs.io|ElevenLabs ($22)|22|100000|https://elevenlabs.io/app/subscription">ElevenLabs ($22)</option>
+      <option value="perplexity.ai|Perplexity Pro ($20)|20|0|https://www.perplexity.ai/settings/account">Perplexity Pro ($20)</option>
+    </select>
+    <input id="dayInput" type="number" min="1" max="28" value="1" placeholder="Renewal day of month (1-28)" />
+    <button class="btn" id="saveSubBtn">Save Subscription</button>
+  </div>
+
+  <div id="p-swap" class="hidden">
+    <div class="row">
+      <div class="row-h"><span>P2P Credit Exchange</span><span class="badge">Phase 2</span></div>
+      <div class="muted" style="line-height:1.45;">
+        Trade unused API credits directly with peers (e.g. OpenAI ↔ Higgsfield / Fal / Claude) inside this extension.
+        Zero credential custody — powered by Unburn local daemon & verifiable clearing.
+      </div>
+    </div>
+    <button class="btn sec" id="copyAuditBtn">📋 Copy My Burn Receipt for X</button>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
