@@ -1,0 +1,24 @@
+{
+  "name": "unburn",
+  "version": "0.3.0",
+  "description": "Zero-config local AI subscription & expiring-limit monitor for macOS, Windows, and Linux.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "unburn": "./bin/unburn.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ArturInspector/unburn.git"
+  },
+  "keywords": [
+    "ai",
+    "subscriptions",
+    "claude",
+    "codex",
+    "higgsfield",
+    "runway",
+    "menubar",
+    "local"
+  ]
+}

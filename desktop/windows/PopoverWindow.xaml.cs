@@ -7,7 +7,6 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 
@@ -56,47 +55,28 @@ public partial class PopoverWindow : Window
 
     public async Task TriggerRescanAsync()
     {
-        try
-        {
-            await _http.PostAsync($"{ApiBase}/api/discover/rescan", null);
-        }
-        catch { }
+        try { await _http.PostAsync($"{ApiBase}/api/discover/rescan", null); } catch { }
         await RefreshAsync();
     }
 
     private void RenderOffline()
     {
-        StatusDot.Fill = BrushFromHex("#52525B");
-        HeroValue.Text = "Offline";
-        HeroBurnText.Text = "Run unburn.exe start --no-open";
+        HeroValue.Text = "OFFLINE";
         HeroBurnPct.Text = "";
         SubsPanel.Children.Clear();
-        TooltipUpdated?.Invoke("Unburn — Daemon offline");
+        SubsActionBtn.Content = "SUBSCRIPTIONS";
+        TooltipUpdated?.Invoke("UNBURN — Daemon offline");
     }
 
     private void RenderOverview(OverviewPayload ov)
     {
-        StatusDot.Fill = BrushFromHex("#4ADE80");
         HeroValue.Text = $"${ov.Summary.TotalExtractedUsd:0.00}";
-        HeroBurnText.Text = $"Burn (30d) ${ov.Summary.TotalWastedUsd:0.00} · ";
         HeroBurnPct.Text = $"{ov.Summary.WastePct}%";
-        TooltipUpdated?.Invoke($"Unburn: ${ov.Summary.TotalExtractedUsd:0} extracted · {ov.Summary.WastePct}% burn");
+        SubsActionBtn.Content = $"SUBSCRIPTIONS ({ov.Subscriptions.Count})";
+        TooltipUpdated?.Invoke($"UNBURN: ${ov.Summary.TotalExtractedUsd:0} used · {ov.Summary.WastePct}% wasted");
 
         SubsPanel.Children.Clear();
-        if (ov.Subscriptions.Count == 0)
-        {
-            SubsPanel.Children.Add(new TextBlock
-            {
-                Text = "No AI tools detected yet. Click ↻ or visit an AI site.",
-                Foreground = BrushFromHex("#8A8A93"),
-                FontSize = 12,
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(2, 4, 2, 4)
-            });
-            return;
-        }
-
-        int count = Math.Min(5, ov.Subscriptions.Count);
+        int count = Math.Min(3, ov.Subscriptions.Count);
         for (int i = 0; i < count; i++)
         {
             SubsPanel.Children.Add(BuildSubCard(ov.Subscriptions[i]));
@@ -106,87 +86,61 @@ public partial class PopoverWindow : Window
 
     private UIElement BuildSubCard(SubPayload sub)
     {
-        var cleanName = Regex.Replace(sub.Name ?? "Plan", @"\s*\(\$\d+\)", "");
+        var cleanName = Regex.Replace(sub.Name ?? "PLAN", @"\s*\(\$\d+\)", "").ToUpperInvariant();
         var pct = Math.Clamp(sub.UtilizationPct, 0, 100);
-
-        var barBrush = pct >= 55 ? BrushFromHex("#4ADE80")
-            : (pct > 0 && pct < 35 ? BrushFromHex("#E05252") : BrushFromHex("#52525B"));
-        var pctBrush = pct >= 55 ? BrushFromHex("#4ADE80")
-            : (pct > 0 && pct < 35 ? BrushFromHex("#F87171") : BrushFromHex("#8A8A93"));
 
         var card = new Border
         {
-            Background = BrushFromHex("#131317"),
-            BorderBrush = BrushFromHex("#232329"),
+            Background = BrushFromHex("#141417"),
+            BorderBrush = BrushFromHex("#2A2A31"),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(9),
-            Padding = new Thickness(10, 9, 10, 9),
-            Margin = new Thickness(0, 0, 0, 7),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(9, 8, 9, 8),
+            Margin = new Thickness(0, 0, 0, 6),
             Cursor = System.Windows.Input.Cursors.Hand
         };
         card.MouseLeftButtonUp += (_, _) => App.OpenUrl(string.IsNullOrWhiteSpace(sub.ManageUrl) ? ApiBase : sub.ManageUrl);
 
         var stack = new StackPanel();
-        var top = new Grid { Margin = new Thickness(0, 0, 0, 7) };
-        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var top = new Grid { Margin = new Thickness(0, 0, 0, 6) };
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var badge = new Border
-        {
-            Width = 22,
-            Height = 22,
-            CornerRadius = new CornerRadius(5),
-            Background = BrushFromHex("#1C1C22"),
-            BorderBrush = BrushFromHex("#282830"),
-            BorderThickness = new Thickness(1),
-            Margin = new Thickness(0, 0, 8, 0),
-            Child = new TextBlock
-            {
-                Text = cleanName.Length > 0 ? cleanName[..1].ToUpperInvariant() : "A",
-                Foreground = BrushFromHex("#F4F4F5"),
-                FontSize = 11,
-                FontWeight = FontWeights.Bold,
-                HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            }
-        };
-        Grid.SetColumn(badge, 0);
-        top.Children.Add(badge);
 
         var nameBlock = new TextBlock
         {
             Text = cleanName,
-            Foreground = BrushFromHex("#F4F4F5"),
-            FontSize = 13,
-            FontWeight = FontWeights.Medium,
-            VerticalAlignment = VerticalAlignment.Center,
+            Foreground = BrushFromHex("#F5F5F5"),
+            FontSize = 11,
+            FontWeight = FontWeights.Bold,
             TextTrimming = TextTrimming.CharacterEllipsis
         };
-        Grid.SetColumn(nameBlock, 1);
+        Grid.SetColumn(nameBlock, 0);
         top.Children.Add(nameBlock);
 
-        var meta = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        meta.Children.Add(new TextBlock { Text = $"${Math.Round(sub.MonthlyUsd):0} ", Foreground = BrushFromHex("#F4F4F5"), FontSize = 12 });
-        meta.Children.Add(new TextBlock { Text = $"{pct}%", Foreground = pctBrush, FontSize = 12, FontWeight = FontWeights.SemiBold });
-        Grid.SetColumn(meta, 2);
-        top.Children.Add(meta);
+        var pctBlock = new TextBlock
+        {
+            Text = $"{pct}%",
+            Foreground = BrushFromHex("#8A8A94"),
+            FontSize = 11,
+            FontWeight = FontWeights.SemiBold
+        };
+        Grid.SetColumn(pctBlock, 1);
+        top.Children.Add(pctBlock);
         stack.Children.Add(top);
 
         var track = new Border
         {
             Height = 3.5,
             CornerRadius = new CornerRadius(2),
-            Background = BrushFromHex("#23232A"),
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch
+            Background = BrushFromHex("#2A2A31")
         };
         track.Child = new Border
         {
             Height = 3.5,
             CornerRadius = new CornerRadius(2),
-            Background = barBrush,
+            Background = BrushFromHex("#FF6A00"),
             HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
-            Width = pct > 0 ? Math.Max(8, 244.0 * pct / 100.0) : 0
+            Width = pct > 0 ? Math.Max(8, 218.0 * pct / 100.0) : 0
         };
         stack.Children.Add(track);
 
@@ -204,6 +158,7 @@ public partial class PopoverWindow : Window
         App.OpenUrl(ApiBase);
         Hide();
     }
+    private void Exit_Click(object sender, RoutedEventArgs e) => System.Windows.Application.Current.Shutdown();
 }
 
 public sealed class OverviewPayload

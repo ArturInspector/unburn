@@ -7,51 +7,58 @@
         Topmost="True"
         ShowInTaskbar="False"
         ResizeMode="NoResize"
-        Width="296"
+        Width="268"
         SizeToContent="Height"
         Deactivated="Window_Deactivated">
-    <Border Background="#0B0B0E"
-            BorderBrush="#232329"
+    <Border Background="#050505"
+            BorderBrush="#2A2A31"
             BorderThickness="1"
             CornerRadius="12"
             Padding="14">
         <StackPanel>
             <!-- Header -->
-            <Grid Margin="0,0,0,11">
+            <Grid Margin="0,0,0,10">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Ellipse Width="9" Height="9" Fill="#F97316" Margin="0,0,7,0" VerticalAlignment="Center" />
-                    <TextBlock Text="Unburn" Foreground="#F4F4F5" FontSize="14" FontWeight="Bold" VerticalAlignment="Center" />
+                    <Ellipse Width="10" Height="10" Fill="#FF6A00" Margin="0,0,7,0" VerticalAlignment="Center" />
+                    <TextBlock Text="UNBURN" Foreground="#F5F5F5" FontSize="13" FontWeight="Bold" VerticalAlignment="Center" />
                 </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Ellipse x:Name="StatusDot" Width="7" Height="7" Fill="#52525B" Margin="0,0,10,0" VerticalAlignment="Center" />
-                    <Button Content="↻" Click="Rescan_Click" Background="Transparent" BorderThickness="0" Foreground="#8A8A93" FontSize="13" Cursor="Hand" Margin="0,0,8,0" ToolTip="Rescan local AI tools" />
-                    <Button Content="⚙" Click="OpenDash_Click" Background="Transparent" BorderThickness="0" Foreground="#8A8A93" FontSize="13" Cursor="Hand" ToolTip="Open Dashboard" />
-                </StackPanel>
+                <Button Grid.Column="1" Content="↻" Click="Rescan_Click" Background="Transparent" BorderThickness="0" Foreground="#8A8A94" FontSize="13" Cursor="Hand" ToolTip="Rescan local AI tools" />
             </Grid>
 
-            <!-- Hero Card -->
-            <Border Background="#131317" BorderBrush="#232329" BorderThickness="1" CornerRadius="10" Padding="13" Margin="0,0,0,10">
-                <StackPanel>
-                    <TextBlock x:Name="HeroValue" Text="$0.00" Foreground="#F4F4F5" FontSize="26" FontWeight="Bold" />
-                    <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
-                        <TextBlock x:Name="HeroBurnText" Text="Burn (30d) $0.00 · " Foreground="#8A8A93" FontSize="12" />
-                        <TextBlock x:Name="HeroBurnPct" Text="0%" Foreground="#F87171" FontSize="12" FontWeight="SemiBold" />
-                    </StackPanel>
+            <!-- Hero metric line: $136.36 · 54% -->
+            <Border BorderBrush="#2A2A31" BorderThickness="0,0,0,1" Padding="0,0,0,10" Margin="0,0,0,10">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                    <TextBlock x:Name="HeroValue" Text="$0.00" Foreground="#F5F5F5" FontSize="19" FontWeight="Bold" />
+                    <TextBlock Text=" · " Foreground="#8A8A94" FontSize="16" VerticalAlignment="Center" />
+                    <TextBlock x:Name="HeroBurnPct" Text="0%" Foreground="#FF6A00" FontSize="18" FontWeight="Bold" />
                 </StackPanel>
             </Border>
 
-            <!-- Subscriptions List -->
-            <StackPanel x:Name="SubsPanel" Margin="0,0,0,10" />
+            <!-- Top 3 compact bars -->
+            <StackPanel x:Name="SubsPanel" Margin="0,0,0,8" />
 
-            <!-- Bottom Add Button -->
-            <Button Content="+ Add" Click="OpenDash_Click"
-                    Background="#131317" Foreground="#F4F4F5"
-                    BorderBrush="#232329" BorderThickness="1"
-                    Padding="0,8" FontSize="12.5" FontWeight="Medium" Cursor="Hand" />
+            <!-- Menu actions -->
+            <Button Content="OPEN DASHBOARD ↗" Click="OpenDash_Click"
+                    Background="#3D1C06" Foreground="#F5F5F5"
+                    BorderBrush="#6E3007" BorderThickness="1"
+                    HorizontalContentAlignment="Left" Padding="10,8" Margin="0,0,0,5"
+                    FontSize="11" FontWeight="Bold" Cursor="Hand" />
+            <Button x:Name="SubsActionBtn" Content="SUBSCRIPTIONS" Click="OpenDash_Click"
+                    Background="Transparent" Foreground="#D4D4DC"
+                    BorderThickness="0" HorizontalContentAlignment="Left" Padding="10,7"
+                    FontSize="11" FontWeight="Bold" Cursor="Hand" />
+            <Button Content="RESCAN ACCOUNTS" Click="Rescan_Click"
+                    Background="Transparent" Foreground="#D4D4DC"
+                    BorderThickness="0" HorizontalContentAlignment="Left" Padding="10,7"
+                    FontSize="11" FontWeight="Bold" Cursor="Hand" />
+            <Button Content="EXIT" Click="Exit_Click"
+                    Background="Transparent" Foreground="#8A8A94"
+                    BorderThickness="0" HorizontalContentAlignment="Left" Padding="10,7"
+                    FontSize="11" FontWeight="Bold" Cursor="Hand" />
         </StackPanel>
     </Border>
 </Window>

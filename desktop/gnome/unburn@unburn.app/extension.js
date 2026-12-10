@@ -15,31 +15,34 @@ const POLL_SECONDS = 20;
 
 const UnburnIndicator = GObject.registerClass(
 class UnburnIndicator extends PanelMenu.Button {
-    _init() {
-        super._init(0.0, 'Unburn');
+    _init(extPath) {
+        super._init(0.0, 'UNBURN');
 
+        this._extPath = extPath;
         this._session = new Soup.Session({timeout: 4});
         this._state = null;
+        this._flameGIcon = Gio.icon_new_for_string(`${extPath}/unburn-flame.svg`);
 
-        // Top bar compact pill
+        // Top Bar compact flame icon + optional live metric
         const panelBox = new St.BoxLayout({
             style_class: 'unburn-panel-box',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        this._panelDot = new St.Widget({
-            style_class: 'unburn-panel-dot',
+        this._panelIcon = new St.Icon({
+            gicon: this._flameGIcon,
+            style_class: 'unburn-panel-icon',
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._panelLabel = new St.Label({
-            text: 'Unburn',
+            text: '',
             style_class: 'unburn-panel-label',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        panelBox.add_child(this._panelDot);
+        panelBox.add_child(this._panelIcon);
         panelBox.add_child(this._panelLabel);
         this.add_child(panelBox);
 
-        // Popover container
+        // Popover menu container
         const containerItem = new PopupMenu.PopupBaseMenuItem({
             reactive: false,
             can_focus: false,
@@ -110,78 +113,47 @@ class UnburnIndicator extends PanelMenu.Button {
             waste_pct: 0,
         };
         const subs = this._state?.subscriptions || [];
+        const queue = this._state?.queue || [];
 
-        // Update Top Bar pill
-        this._panelDot.remove_style_class_name('unburn-panel-dot-on');
-        this._panelDot.remove_style_class_name('unburn-panel-dot-warn');
-        if (!live) {
-            this._panelLabel.set_text('Unburn');
-        } else {
-            const pct = Math.round(summary.waste_pct || 0);
-            this._panelDot.add_style_class_name(pct >= 50 ? 'unburn-panel-dot-warn' : 'unburn-panel-dot-on');
-            this._panelLabel.set_text(`$${Number(summary.total_extracted_usd || 0).toFixed(0)} · ${pct}%`);
-        }
+        this._panelLabel.set_text(live ? `${Math.round(summary.waste_pct || 0)}%` : '');
 
-        // Header row
+        // Header: flame + UNBURN
         const header = new St.BoxLayout({style_class: 'unburn-header', x_expand: true});
-        header.add_child(new St.Label({text: 'Unburn', style_class: 'unburn-brand', x_expand: true}));
-        const statusDot = new St.Widget({
-            style_class: live ? 'unburn-panel-dot unburn-panel-dot-on' : 'unburn-panel-dot',
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        header.add_child(statusDot);
+        header.add_child(new St.Icon({gicon: this._flameGIcon, style_class: 'unburn-panel-icon'}));
+        header.add_child(new St.Label({text: 'UNBURN', style_class: 'unburn-brand', y_align: Clutter.ActorAlign.CENTER}));
         this._root.add_child(header);
 
-        // Hero card
-        const hero = new St.BoxLayout({vertical: true, style_class: 'unburn-hero'});
+        // Hero line: $136.36 · 54%
+        const metricRow = new St.BoxLayout({style_class: 'unburn-metric-row', x_expand: true});
         if (!live) {
-            hero.add_child(new St.Label({text: 'Daemon offline', style_class: 'unburn-sub-name'}));
-            hero.add_child(new St.Label({text: 'Run: unburn start --no-open', style_class: 'unburn-muted'}));
+            metricRow.add_child(new St.Label({text: 'DAEMON OFFLINE', style_class: 'unburn-muted'}));
         } else {
-            hero.add_child(new St.Label({
+            metricRow.add_child(new St.Label({
                 text: `$${Number(summary.total_extracted_usd || 0).toFixed(2)}`,
-                style_class: 'unburn-hero-val',
+                style_class: 'unburn-metric-val',
             }));
-            const subRow = new St.BoxLayout({style: 'spacing: 6px;'});
-            subRow.add_child(new St.Label({
-                text: `Burn (30d) $${Number(summary.total_wasted_usd || 0).toFixed(2)} ·`,
-                style_class: 'unburn-hero-sub',
-            }));
-            subRow.add_child(new St.Label({
+            metricRow.add_child(new St.Label({text: '·', style_class: 'unburn-metric-dot'}));
+            metricRow.add_child(new St.Label({
                 text: `${Math.round(summary.waste_pct || 0)}%`,
-                style_class: 'unburn-hero-bad',
+                style_class: 'unburn-metric-pct',
             }));
-            hero.add_child(subRow);
         }
-        this._root.add_child(hero);
+        this._root.add_child(metricRow);
 
-        // Subscriptions list (top 5)
-        if (live && subs.length === 0) {
-            this._root.add_child(new St.Label({
-                text: 'No AI tools detected yet. Click Rescan or visit an AI site.',
-                style_class: 'unburn-muted',
-            }));
-        } else if (live) {
-            for (const sub of subs.slice(0, 5)) {
-                const card = new St.BoxLayout({vertical: true, style_class: 'unburn-sub-card', reactive: true});
-                const top = new St.BoxLayout({style_class: 'unburn-sub-top', x_expand: true});
-
-                const cleanName = String(sub.name || 'Plan').replace(/\s*\(\$\d+\)/, '');
-                top.add_child(new St.Label({text: cleanName, style_class: 'unburn-sub-name', x_expand: true}));
-
+        // Compact live bars for top 3 subscriptions
+        if (live && subs.length > 0) {
+            for (const sub of subs.slice(0, 3)) {
+                const card = new St.BoxLayout({vertical: true, style_class: 'unburn-sub-row', reactive: true});
+                const top = new St.BoxLayout({x_expand: true});
+                const cleanName = String(sub.name || 'PLAN').replace(/\s*\(\$\d+\)/, '').toUpperCase();
                 const pct = Math.max(0, Math.min(100, Math.round(sub.utilization_pct || 0)));
-                top.add_child(new St.Label({
-                    text: `$${Math.round(sub.monthly_usd || 0)}`,
-                    style_class: 'unburn-sub-meta',
-                }));
-                const pctCls = pct >= 55 ? 'unburn-sub-pct-good' : (pct > 0 && pct < 35 ? 'unburn-sub-pct-bad' : 'unburn-sub-meta');
-                top.add_child(new St.Label({text: `${pct}%`, style_class: pctCls}));
+                top.add_child(new St.Label({text: cleanName, style_class: 'unburn-sub-name', x_expand: true}));
+                top.add_child(new St.Label({text: `${pct}%`, style_class: 'unburn-sub-pct'}));
                 card.add_child(top);
 
                 const track = new St.Bin({style_class: 'unburn-track', x_expand: true, x_align: Clutter.ActorAlign.START});
-                const barWidth = Math.max(pct > 0 ? 10 : 0, Math.round((pct / 100) * 256));
-                const fillCls = pct >= 55 ? 'unburn-fill unburn-fill-good' : (pct > 0 && pct < 35 ? 'unburn-fill unburn-fill-bad' : 'unburn-fill');
-                track.set_child(new St.Widget({style_class: fillCls, width: barWidth}));
+                const w = pct > 0 ? Math.max(8, Math.round((pct / 100) * 212)) : 0;
+                track.set_child(new St.Widget({style_class: 'unburn-fill', width: w}));
                 card.add_child(track);
 
                 card.connect('button-press-event', () => {
@@ -192,15 +164,30 @@ class UnburnIndicator extends PanelMenu.Button {
             }
         }
 
-        // Bottom actions
-        const actions = new St.BoxLayout({style: 'spacing: 8px;', x_expand: true});
-        const rescanBtn = new St.Button({label: 'Rescan', style_class: 'unburn-btn', x_expand: true});
-        rescanBtn.connect('clicked', () => this._triggerRescan());
-        const dashBtn = new St.Button({label: 'Open', style_class: 'unburn-btn', x_expand: true});
+        // Action rows matching brand popover
+        const dashBtn = new St.Button({
+            label: 'DASHBOARD ↗',
+            style_class: 'unburn-nav-btn unburn-nav-btn-active',
+            x_expand: true,
+        });
         dashBtn.connect('clicked', () => this._openUrl(API_BASE));
-        actions.add_child(rescanBtn);
-        actions.add_child(dashBtn);
-        this._root.add_child(actions);
+        this._root.add_child(dashBtn);
+
+        const subsBtn = new St.Button({
+            label: `SUBSCRIPTIONS (${subs.length})`,
+            style_class: 'unburn-nav-btn',
+            x_expand: true,
+        });
+        subsBtn.connect('clicked', () => this._openUrl(API_BASE));
+        this._root.add_child(subsBtn);
+
+        const autoBtn = new St.Button({
+            label: queue.length > 0 ? `AUTO-BURN (${queue.length} QUEUED)` : 'RESCAN ACCOUNTS',
+            style_class: 'unburn-nav-btn',
+            x_expand: true,
+        });
+        autoBtn.connect('clicked', () => this._triggerRescan());
+        this._root.add_child(autoBtn);
     }
 
     destroy() {
@@ -218,7 +205,7 @@ class UnburnIndicator extends PanelMenu.Button {
 
 export default class UnburnExtension extends Extension {
     enable() {
-        this._indicator = new UnburnIndicator();
+        this._indicator = new UnburnIndicator(this.path);
         Main.panel.addToStatusArea(this.uuid, this._indicator);
     }
 

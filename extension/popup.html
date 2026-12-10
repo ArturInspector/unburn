@@ -2,23 +2,22 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Unburn</title>
+  <title>UNBURN</title>
   <style>
     :root {
-      --bg: #0b0b0e;
-      --surface: #131317;
-      --border: #232329;
-      --text: #f4f4f5;
-      --muted: #8a8a93;
-      --green: #4ade80;
-      --red: #f87171;
-      --red-bar: #e05252;
+      --accent: #FF6A00;
+      --bg: #050505;
+      --surface: #141417;
+      --elevated: #1E1E23;
+      --border: #2A2A31;
+      --text: #F5F5F5;
+      --muted: #8A8A94;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      width: 286px;
-      padding: 14px;
-      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      width: 292px;
+      padding: 15px;
+      font-family: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
       background: var(--bg);
       color: var(--text);
       -webkit-font-smoothing: antialiased;
@@ -27,7 +26,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 12px;
+      margin-bottom: 14px;
     }
     .brand {
       display: flex;
@@ -35,11 +34,11 @@
       gap: 7px;
       font-size: 14px;
       font-weight: 700;
-      letter-spacing: -0.02em;
+      letter-spacing: 0.08em;
     }
-    .head-r { display: flex; align-items: center; gap: 10px; }
-    .dot { width: 7px; height: 7px; border-radius: 50%; background: #52525b; }
-    .dot.on { background: var(--green); }
+    .head-r { display: flex; align-items: center; gap: 9px; }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: #52525b; }
+    .dot.on { background: var(--accent); }
     .icon-btn {
       background: transparent;
       border: none;
@@ -51,29 +50,38 @@
     .icon-btn:hover { color: var(--text); }
 
     .hero {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 14px;
-      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding: 4px 2px 14px;
+      border-bottom: 1px solid #1C1C21;
+      margin-bottom: 12px;
     }
     .hero-val {
-      font-size: 26px;
+      font-size: 25px;
       font-weight: 700;
-      letter-spacing: -0.03em;
+      letter-spacing: -0.02em;
       font-variant-numeric: tabular-nums;
-      line-height: 1.1;
+      line-height: 1.05;
     }
-    .hero-sub {
-      margin-top: 6px;
-      font-size: 12px;
+    .hero-lbl {
+      margin-top: 4px;
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
       color: var(--muted);
-      font-variant-numeric: tabular-nums;
     }
-    .hero-sub b { color: var(--text); font-weight: 500; }
-    .hero-sub .bad { color: var(--red); }
+    .hero-right { text-align: right; }
+    .hero-pct {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.05;
+    }
 
-    .subs { display: flex; flex-direction: column; gap: 7px; margin-bottom: 10px; }
+    .subs { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
     .sub-card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -84,14 +92,14 @@
       display: flex;
       align-items: center;
       gap: 9px;
-      margin-bottom: 7px;
+      margin-bottom: 8px;
     }
     .ico {
-      width: 22px;
-      height: 22px;
-      border-radius: 5px;
-      background: #1c1c22;
-      border: 1px solid #282830;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: var(--elevated);
+      border: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -99,87 +107,77 @@
       font-weight: 700;
       flex-shrink: 0;
     }
-    .ico.higgsfield { background: rgba(224,82,82,0.18); border-color: rgba(224,82,82,0.35); color: #fca5a5; }
-    .ico.claude { background: rgba(232,138,90,0.12); border-color: rgba(232,138,90,0.28); color: #e88a5a; }
-    .sub-name { font-size: 13px; font-weight: 500; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .sub-meta { font-size: 12px; font-variant-numeric: tabular-nums; display: flex; gap: 6px; }
-    .sub-meta .p { color: var(--muted); }
-    .sub-meta .p.bad { color: var(--red); }
-
-    .track { height: 3.5px; border-radius: 999px; background: #23232a; overflow: hidden; }
-    .fill { height: 100%; border-radius: 999px; background: #52525b; }
-    .fill.good { background: var(--green); }
-    .fill.bad { background: var(--red-bar); }
-
-    .add-btn {
-      width: 100%;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--text);
-      border-radius: 9px;
-      padding: 9px;
-      font-size: 12.5px;
-      font-weight: 500;
-      cursor: pointer;
+    .ico.higgsfield { background: rgba(239, 68, 68, 0.2); border-color: rgba(239, 68, 68, 0.4); color: #FCA5A5; }
+    .ico.claude { background: rgba(255, 106, 0, 0.16); border-color: rgba(255, 106, 0, 0.35); color: var(--accent); }
+    .sub-name {
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    .add-btn:hover { background: #1a1a20; }
-
-    .form { display: flex; flex-direction: column; gap: 8px; }
-    select, input {
-      width: 100%;
-      background: #0e0e12;
-      border: 1px solid var(--border);
-      color: var(--text);
-      border-radius: 8px;
-      padding: 8px 9px;
+    .sub-pct {
       font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: #D4D4DC;
+    }
+
+    .track { height: 4px; border-radius: 999px; background: var(--border); overflow: hidden; }
+    .fill { height: 100%; border-radius: 999px; background: var(--accent); }
+
+    .cta-btn {
+      width: 100%;
+      background: var(--accent);
+      border: none;
+      color: #050505;
+      border-radius: 10px;
+      padding: 11px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
       font-family: inherit;
     }
-    .hidden { display: none; }
+    .cta-btn:hover { background: #ff7f24; }
   </style>
 </head>
 <body>
   <div class="head">
     <div class="brand">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="#f97316"><path d="M12.7 2.3c.2 3.1-1.6 5.2-3.4 7.1-1.9 2-3.8 4-3.8 7.1a6.5 6.5 0 0 0 13 0c0-3.8-2.4-6.9-3.9-9-.3 1.4-1.2 2.4-2.3 2.8.8-2.5.9-5.6.4-8z"/></svg>
-      <span>Unburn</span>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="#FF6A00">
+        <path d="M12.9 2.2c.3 3.2-1.7 5.3-3.6 7.3-2 2-3.8 4-3.8 7a6.5 6.5 0 0 0 13 0c0-3.7-2.4-6.9-4-9-.3 1.5-1.2 2.5-2.3 2.9.8-2.5 1-5.6.7-8.2z"/>
+      </svg>
+      <span>UNBURN</span>
     </div>
     <div class="head-r">
       <span class="dot" id="daemonDot" title="Local daemon status"></span>
       <button class="icon-btn" id="syncBtn" title="Sync discovered accounts">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
       </button>
-      <button class="icon-btn" id="openDashBtn" title="Open Dashboard">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+      <button class="icon-btn" id="settingsBtn" title="Open Settings">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
       </button>
     </div>
   </div>
 
-  <div id="mainView">
-    <div class="hero">
-      <div class="hero-val" id="heroExtracted">$0.00</div>
-      <div class="hero-sub">Burn (30d) <b id="heroBurned">$0.00</b> · <span class="bad" id="heroPct">0%</span></div>
+  <div class="hero">
+    <div>
+      <div class="hero-val" id="heroUsed">$0.00</div>
+      <div class="hero-lbl">USED (30D)</div>
     </div>
-
-    <div class="subs" id="subsList"></div>
-    <button class="add-btn" id="showAddBtn">+ Add</button>
+    <div class="hero-right">
+      <div class="hero-pct" id="heroPct">0%</div>
+      <div class="hero-lbl">WASTED</div>
+    </div>
   </div>
 
-  <div id="addView" class="form hidden">
-    <select id="presetSel">
-      <option value="higgsfield.ai|Higgsfield|59|600|https://higgsfield.ai/pricing">Higgsfield ($59)</option>
-      <option value="claude.ai|Claude Max|200|0|https://claude.ai/settings/billing">Claude Max ($200)</option>
-      <option value="app.runwayml.com|Runway Pro|35|2250|https://app.runwayml.com/settings/billing">Runway Pro ($35)</option>
-      <option value="chatgpt.com|ChatGPT Pro|200|0|https://chatgpt.com/#settings/Subscription">ChatGPT Pro ($200)</option>
-      <option value="cursor.com|Cursor Pro|20|0|https://www.cursor.com/settings">Cursor Pro ($20)</option>
-      <option value="app.klingai.com|Kling AI|37|3000|https://app.klingai.com/global/membership/membership-plan">Kling AI ($37)</option>
-      <option value="midjourney.com|Midjourney|30|15|https://www.midjourney.com/account">Midjourney ($30)</option>
-      <option value="elevenlabs.io|ElevenLabs|22|100000|https://elevenlabs.io/app/subscription">ElevenLabs ($22)</option>
-    </select>
-    <input id="dayInput" type="number" min="1" max="28" value="1" placeholder="Renewal day (1-28)" />
-    <button class="add-btn" id="saveSubBtn">Save</button>
-    <button class="add-btn" id="cancelAddBtn" style="color:var(--muted)">Cancel</button>
-  </div>
+  <div class="subs" id="subsList"></div>
+  <button class="cta-btn" id="openDashBtn">OPEN DASHBOARD ↗</button>
 
   <script src="popup.js"></script>
 </body>

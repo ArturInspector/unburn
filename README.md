@@ -1,64 +1,49 @@
-# Unburn
+# UNBURN
 
-**Zero-config local AI subscription & expiring-limit monitor for macOS, Windows, and Linux.**
+**Track, optimize, and never waste your AI subscription limits.**
 
-Unburn lives in your OS top bar (macOS Menu Bar, Linux GNOME Top Bar, Windows System Tray), automatically discovers your local AI tools and web subscriptions, tracks real utilization vs. waste, and warns before unused credits burn.
-
-100% local. Zero cloud telemetry. Zero credential or cookie custody.
+Zero-config local AI subscription monitor that lives in your OS top bar (**macOS Menu Bar**, **Windows System Tray**, **Linux GNOME Top Bar**) + Chrome/Edge/Brave popup. 100% local, zero cloud telemetry, zero credential custody.
 
 ---
 
-## Core Features
+## Install (Pick Any Option)
 
-1. **Native OS Top Bar / Menu Bar / System Tray Popovers**
-   - **macOS (`desktop/macos/`)**: Native SwiftUI `MenuBarExtra` (`Unburn.app`, `LSUIElement=true`, no Dock icon, bundles local Go daemon).
-   - **Linux GNOME (`desktop/gnome/`)**: Native GNOME Shell 45–50+ Top Bar popover embedded directly into the `unburn` binary (`unburn install`).
-   - **Windows (`desktop/windows/`)**: Native `.NET 8 WPF` System Tray flyout (`UnburnTray.exe`) positioned cleanly above the taskbar.
-2. **Zero-Config Local Auto-Discovery**
-   - **Disk scan (`internal/discover/`)**: Automatically detects installed AI tools (`Claude Code`, `Codex CLI`, `Gemini CLI`, `Cursor`, `Windsurf`, `GitHub Copilot`) via read-only path checks and local JSONL usage logs.
-   - **Browser passive discovery (`extension/`)**: Read-only Chrome / Edge / Brave Manifest V3 adapter detects logged-in plans, live remaining credits, and renewal dates on `Higgsfield`, `Runway`, `Kling`, `Midjourney`, `ElevenLabs`, `Suno`, `Claude`, `ChatGPT`, `Cursor`, `Windsurf`, and `Perplexity` as you browse—plus 1-click local `Sync`.
-3. **Exact Local CLI Audit & Auto-Burn Queue**
-   - Deduplicates Claude Code JSONL (`message.id:requestId`), tracks discrete 5-hour rolling windows, Codex CLI `total_token_usage` deltas, and Gemini CLI sessions.
-   - Executes user-configured local Auto-Burn commands before rolling limits reset.
-
----
-
-## Quick Start
-
-### Linux (GNOME Top Bar + systemd daemon)
+### Option 1 — `npx` (macOS / Linux / Windows)
 ```bash
-go build -o unburn ./cmd/unburn
-./unburn install
-```
-Installs `~/.local/bin/unburn`, enables the background `systemd --user` daemon on `127.0.0.1:4242`, and installs the native GNOME Shell Top Bar extension to `~/.local/share/gnome-shell/extensions/unburn@unburn.app/`.
-
-### macOS (Native SwiftUI Menu Bar)
-```bash
-go build -o dist/unburn-darwin-arm64 ./cmd/unburn
-./desktop/macos/build-app.sh dist/Unburn.app
-open dist/Unburn.app
+npx github:ArturInspector/unburn
 ```
 
-### Windows (Native WPF System Tray)
+### Option 2 — One-line installer
+**macOS / Linux:**
+```bash
+curl -fsSL https://raw.githubusercontent.com/ArturInspector/unburn/main/install.sh | sh
+```
+**Windows (PowerShell):**
 ```powershell
-go build -o dist/unburn.exe ./cmd/unburn
-dotnet publish desktop/windows/UnburnTray.csproj -c Release -r win-x64 -o dist/win
-.\dist\win\UnburnTray.exe
+irm https://raw.githubusercontent.com/ArturInspector/unburn/main/install.ps1 | iex
 ```
 
-### Chrome / Edge / Brave Extension
-1. Open `chrome://extensions` → enable **Developer mode**
-2. Click **Load unpacked** → select the `extension/` folder
-3. Browse your AI tools normally — subscriptions and credits auto-sync locally to `127.0.0.1:4242`.
+### Option 3 — Paste into Codex / Claude Code / Cursor
+```text
+Install Unburn from https://github.com/ArturInspector/unburn on my OS: build & run `unburn install` (local daemon + native top-bar popover), copy `extension/` to `~/.unburn/extension`, and run `unburn audit`.
+```
 
 ---
 
-## CLI Commands
+## What It Does Automatically
+- **Local Disk Auto-Discovery**: Automatically detects `Claude Code`, `Codex CLI`, `Gemini CLI`, `Cursor`, `Windsurf`, and `GitHub Copilot` from local paths and JSONL logs — zero manual setup.
+- **Browser Passive Discovery (`~/.unburn/extension`)**: Load unpacked in `chrome://extensions` → browse `Higgsfield`, `Runway`, `Kling`, `Midjourney`, `ElevenLabs`, `Suno`, `Claude`, `ChatGPT`, `Cursor`, `Windsurf`, or `Perplexity` normally. Plans, remaining credits, and renewal dates sync strictly locally to `127.0.0.1:4242`.
+- **Native OS Popovers**:
+  - **Linux GNOME 45–50+**: `desktop/gnome/unburn@unburn.app` (installed automatically by `unburn install`)
+  - **macOS**: Native SwiftUI `MenuBarExtra` (`desktop/macos/build-app.sh`)
+  - **Windows**: Native `.NET 8 WPF` System Tray flyout (`desktop/windows/UnburnTray.csproj`)
+
+## CLI
 ```bash
-unburn install     # Install autostart daemon + native OS top-bar integration
-unburn uninstall   # Remove autostart & top-bar integration
-unburn audit       # Print terminal audit of auto-discovered AI subscriptions
-unburn start       # Run local daemon + minimal web UI on 127.0.0.1:4242
+unburn install     # Install background daemon + OS top-bar popover
+unburn uninstall   # Remove daemon & top-bar integration
+unburn audit       # Print auto-discovered AI subscription audit
+unburn start       # Run local daemon + web dashboard on 127.0.0.1:4242
 ```
 
 ## License
