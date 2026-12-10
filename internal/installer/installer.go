@@ -8,13 +8,102 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 
 	"github.com/ArturInspector/unburn/desktop/gnome"
 )
 
-const gnomeUUID = "unburn@unburn.app"
+const (
+	gnomeUUID                 = "unburn@unburn.app"
+	ChromeWebStoreExtensionID = ""
+	chromeWebStoreUpdateURL   = "https://clients2.google.com/service/update2/crx"
+)
 
-// Install sets up background autostart and the native OS top-bar / menu-bar / tray integration.
+func activeExtensionID() string {
+	if env := strings.TrimSpace(os.Getenv("UNBURN_EXTENSION_ID")); len(env) == 32 {
+		return env
+	}
+	return ChromeWebStoreExtensionID
+}
+
+func registerChromeExternalExtension(home string) bool {
+	extID := activeExtensionID()
+	if extID == "" {
+		return false
+	}
+	payload := fmt.Sprintf("{\"external_update_url\":\"%s\"}\n", chromeWebStoreUpdateURL)
+	registered := false
+
+	switch runtime.GOOS {
+	case "linux":
+		dirs := []string{
+			filepath.Join(home, ".config", "google-chrome", "External Extensions"),
+			filepath.Join(home, ".config", "chromium", "External Extensions"),
+			filepath.Join(home, ".config", "BraveSoftware", "Brave-Browser", "External Extensions"),
+		}
+		for _, d := range dirs {
+			if _, err := os.Stat(filepath.Dir(d)); err != nil {
+				continue
+			}
+			if os.MkdirAll(d, 0o755) == nil {
+				if os.WriteFile(filepath.Join(d, extID+".json"), []byte(payload), 0o644) == nil {
+					registered = true
+				}
+			}
+		}
+	case "darwin":
+		dirs := []string{
+			filepath.Join(home, "Library", "Application Support", "Google", "Chrome", "External Extensions"),
+			filepath.Join(home, "Library", "Application Support", "BraveSoftware", "Brave-Browser", "External Extensions"),
+			filepath.Join(home, "Library", "Application Support", "Microsoft Edge", "External Extensions"),
+		}
+		for _, d := range dirs {
+			if _, err := os.Stat(filepath.Dir(d)); err != nil {
+				continue
+			}
+			if os.MkdirAll(d, 0o755) == nil {
+				if os.WriteFile(filepath.Join(d, extID+".json"), []byte(payload), 0o644) == nil {
+					registered = true
+				}
+			}
+		}
+	case "windows":
+		key := fmt.Sprintf(`HKCU\Software\Google\Chrome\Extensions\%s`, extID)
+		if exec.Command("reg", "add", key, "/v", "update_url", "/t", "REG_SZ", "/d", chromeWebStoreUpdateURL, "/f").Run() == nil {
+			registered = true
+		}
+	}
+	return registered
+}
+
+func unregisterChromeExternalExtension(home string) {
+	extID := activeExtensionID()
+	if extID == "" {
+		return
+	}
+	switch runtime.GOOS {
+	case "linux":
+		for _, sub := range [][]string{
+			{".config", "google-chrome", "External Extensions"},
+			{".config", "chromium", "External Extensions"},
+			{".config", "BraveSoftware", "Brave-Browser", "External Extensions"},
+		} {
+			_ = os.Remove(filepath.Join(append([]string{home}, append(sub, extID+".json")...)...))
+		}
+	case "darwin":
+		for _, sub := range [][]string{
+			{"Library", "Application Support", "Google", "Chrome", "External Extensions"},
+			{"Library", "Application Support", "BraveSoftware", "Brave-Browser", "External Extensions"},
+			{"Library", "Application Support", "Microsoft Edge", "External Extensions"},
+		} {
+			_ = os.Remove(filepath.Join(append([]string{home}, append(sub, extID+".json")...)...))
+		}
+	case "windows":
+		key := fmt.Sprintf(`HKCU\Software\Google\Chrome\Extensions\%s`, extID)
+		_ = exec.Command("reg", "delete", key, "/f").Run()
+	}
+}
+
 func Install() error {
 	exePath, err := os.Executable()
 	if err != nil {
@@ -34,18 +123,19 @@ func Install() error {
 	}
 }
 
-// Uninstall removes autostart entries and native top-bar integration.
 func Uninstall() error {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return err
 	}
+	unregisterChromeExternalExtension(home)
 	switch runtime.GOOS {
 	case "linux":
 		_ = exec.Command("systemctl", "--user", "disable", "--now", "unburn.service").Run()
 		_ = os.Remove(filepath.Join(home, ".config", "systemd", "user", "unburn.service"))
 		_ = exec.Command("gnome-extensions", "disable", gnomeUUID).Run()
 		_ = os.RemoveAll(filepath.Join(home, ".local", "share", "gnome-shell", "extensions", gnomeUUID))
+		_ = os.Remove(filepath.Join(home, ".local", "share", "applications", "unburn.desktop"))
 		fmt.Println("Unburn Linux daemon & GNOME Top Bar extension removed.")
 		return nil
 	case "darwin":
@@ -70,7 +160,6 @@ func installLinux(exePath string) error {
 		return err
 	}
 
-	// 1. Install binary to ~/.local/bin/unburn
 	binDir := filepath.Join(home, ".local", "bin")
 	if err := os.MkdirAll(binDir, 0o755); err != nil {
 		return err
@@ -82,7 +171,6 @@ func installLinux(exePath string) error {
 		}
 	}
 
-	// 2. Create systemd --user background service
 	unitDir := filepath.Join(home, ".config", "systemd", "user")
 	if err := os.MkdirAll(unitDir, 0o755); err != nil {
 		return err
@@ -106,7 +194,6 @@ WantedBy=default.target
 	_ = exec.Command("systemctl", "--user", "daemon-reload").Run()
 	_ = exec.Command("systemctl", "--user", "enable", "--now", "unburn.service").Run()
 
-	// 3. Extract embedded GNOME Shell 45-50+ Top Bar popover extension
 	extDir := filepath.Join(home, ".local", "share", "gnome-shell", "extensions", gnomeUUID)
 	if err := os.MkdirAll(extDir, 0o755); err != nil {
 		return err
@@ -147,10 +234,14 @@ Categories=Utility;Development;
 	_ = os.WriteFile(filepath.Join(appsDir, "unburn.desktop"), []byte(desktopEntry), 0o644)
 
 	enabledErr := exec.Command("gnome-extensions", "enable", gnomeUUID).Run()
+	extRegistered := registerChromeExternalExtension(home)
 
 	fmt.Println("Installed Unburn for Linux:")
 	fmt.Printf("  - Daemon: %s (systemd user service active on 127.0.0.1:4242)\n", targetBin)
 	fmt.Printf("  - GNOME Top Bar Popover: %s\n", extDir)
+	if extRegistered {
+		fmt.Printf("  - Chrome Web Store External Extension registered (%s) — restart Chrome to enable in 1 click.\n", activeExtensionID())
+	}
 	if enabledErr != nil {
 		fmt.Println("  - Note (GNOME Wayland): log out and back in once so GNOME Shell loads the new extension, then run:")
 		fmt.Println("    gnome-extensions enable unburn@unburn.app")
@@ -198,9 +289,13 @@ func installMacOS(exePath string) error {
 	if _, err := os.Stat("/Applications/Unburn.app"); err == nil {
 		_ = exec.Command("open", "/Applications/Unburn.app").Start()
 	}
+	extRegistered := registerChromeExternalExtension(home)
 
 	fmt.Println("Installed Unburn for macOS:")
 	fmt.Printf("  - LaunchAgent: %s\n", plistPath)
+	if extRegistered {
+		fmt.Printf("  - Chrome Web Store External Extension registered (%s) — restart Chrome to enable in 1 click.\n", activeExtensionID())
+	}
 	fmt.Println("  - Launch Unburn.app to pin the native SwiftUI popover to your macOS Menu Bar.")
 	return nil
 }
@@ -215,8 +310,12 @@ func installWindows(exePath string) error {
 		_ = exec.Command("reg", "add", `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, "/v", "UnburnTray", "/t", "REG_SZ", "/d", fmt.Sprintf(`"%s"`, trayExe), "/f").Run()
 		_ = exec.Command(trayExe).Start()
 	}
+	extRegistered := registerChromeExternalExtension("")
 	fmt.Println("Installed Unburn for Windows:")
 	fmt.Printf("  - Startup entry registered: %s\n", val)
+	if extRegistered {
+		fmt.Printf("  - Chrome Web Store External Extension registered (%s) — restart Chrome to enable in 1 click.\n", activeExtensionID())
+	}
 	fmt.Println("  - Place UnburnTray.exe next to unburn.exe for the native Windows System Tray popover.")
 	return nil
 }

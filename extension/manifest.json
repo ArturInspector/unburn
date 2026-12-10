@@ -1,8 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "Unburn — AI Subscription & Limit Optimizer",
-  "version": "0.3.0",
-  "description": "Zero-config local AI subscription tracker. Auto-discovers Higgsfield, Claude, ChatGPT, Runway, Kling, Midjourney, Cursor, Windsurf & ElevenLabs.",
+  "name": "UNBURN — AI Subscription & Limit Optimizer",
+  "short_name": "UNBURN",
+  "version": "0.5.0",
+  "description": "100% local AI subscription & expiring-credit tracker for Higgsfield, Claude, ChatGPT, Runway, Kling, Midjourney, Cursor & ElevenLabs.",
+  "homepage_url": "https://github.com/ArturInspector/unburn",
   "permissions": [
     "storage",
     "alarms",
@@ -58,11 +60,17 @@
     }
   ],
   "icons": {
-    "128": "icon.png"
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
   },
   "action": {
-    "default_title": "Unburn — AI Subscription Optimizer",
-    "default_icon": "icon.png",
+    "default_title": "UNBURN — AI Subscription & Limit Optimizer",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    },
     "default_popup": "popup.html"
   }
 }
