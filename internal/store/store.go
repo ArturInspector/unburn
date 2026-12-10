@@ -153,6 +153,9 @@ func Open(dataDir string) (*Store, error) {
 	return s, nil
 }
 
+// DataDir returns the local directory where state, wallet, and private keys live.
+func (s *Store) DataDir() string { return s.dataDir }
+
 func (s *Store) loadOrInit() error {
 	raw, err := os.ReadFile(s.statePath)
 	if err == nil {

@@ -647,21 +647,88 @@
       <!-- SWAP (BETA) -->
       <section id="view-swap" class="view">
         <div class="page-head">
-          <h1 class="page-title">Swap <span class="beta-tag" style="vertical-align:middle">BETA</span></h1>
+          <h1 class="page-title">Swap <span class="beta-tag" style="vertical-align:middle">BASE L2</span></h1>
+          <div class="head-actions">
+            <button class="btn" onclick="scanEnvKeys()">Scan Env Keys</button>
+            <button class="btn" onclick="exportSettlement()">Export Settle JSON</button>
+            <button class="btn primary" onclick="openPeerModal()">+ Add Peer</button>
+          </div>
         </div>
+
+        <div class="kpi-grid">
+          <div class="kpi highlight">
+            <div class="kpi-val" id="swEarned">$0.0000</div>
+            <div class="kpi-label">Earned (Receivable)</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-val" id="swSpent">$0.0000</div>
+            <div class="kpi-label">Spent (Payable)</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-val" id="swNet">$0.0000</div>
+            <div class="kpi-label">Net Clearing</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-val" id="swVouchers">0</div>
+            <div class="kpi-label">Batch Vouchers</div>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-bottom:14px">
+          <div class="kv-row">
+            <span class="k">Node Wallet (Base L2 · EIP-712)</span>
+            <span class="mono" id="swAddr">0x...</span>
+          </div>
+          <div class="kv-row">
+            <span class="k">OpenAI-Compatible Local Router</span>
+            <span class="mono">http://127.0.0.1:4242/v1/chat/completions</span>
+          </div>
+          <div class="kv-row">
+            <span class="k">Clearing Contract</span>
+            <span class="mono" id="swVault">UnburnVault · Base (8453)</span>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+          <div class="panel" style="margin-bottom:0">
+            <div class="section-head">
+              <div class="section-title" style="font-size:12px">My Shared API Pool</div>
+              <button class="btn" style="padding:5px 10px" onclick="openOfferModal()">+ Offer API</button>
+            </div>
+            <div id="swOffers"></div>
+          </div>
+          <div class="panel" style="margin-bottom:0">
+            <div class="section-head">
+              <div class="section-title" style="font-size:12px">Connected Peers</div>
+              <button class="btn" style="padding:5px 10px" onclick="openPeerModal()">+ Connect</button>
+            </div>
+            <div id="swPeers"></div>
+          </div>
+        </div>
+
         <div class="panel">
-          <div class="kv-row">
-            <span class="k">Status</span>
-            <span class="badge underused"><span class="dot"></span>Local Preview</span>
+          <div class="section-head">
+            <div class="section-title" style="font-size:12px">Live P2P Swap Test</div>
+            <span class="mono" id="swRouteMeta" style="color:var(--muted)">EIP-712 signed · 0 gas</span>
           </div>
-          <div class="kv-row">
-            <span class="k">Unused Pool Detected</span>
-            <span class="v" id="swapUnused">$0.00 / MO</span>
+          <div style="display:grid;grid-template-columns:180px 1fr auto;gap:8px;margin-bottom:10px">
+            <select id="swModel">
+              <option value="claude-sonnet-4">claude-sonnet-4</option>
+              <option value="gpt-4o">gpt-4o</option>
+              <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+              <option value="demo/claude-sonnet">demo/claude-sonnet (0 cost)</option>
+            </select>
+            <input id="swPrompt" placeholder="Send a test prompt through /v1/chat/completions..." value="Say hi in 5 words." />
+            <button class="btn primary" onclick="runSwapTest()">Route Swap</button>
           </div>
-          <div class="kv-row">
-            <span class="k">Clearing Mode</span>
-            <span class="v">Peer-to-peer API credit swap (zero key custody)</span>
+          <pre id="swOut" class="mono" style="display:none;background:#0A0A0D;border:1px solid var(--border);border-radius:8px;padding:10px;white-space:pre-wrap;max-height:160px;overflow:auto"></pre>
+        </div>
+
+        <div class="panel">
+          <div class="section-head">
+            <div class="section-title" style="font-size:12px">Signed Voucher Ledger</div>
           </div>
+          <div id="swLedger"></div>
         </div>
       </section>
 
@@ -736,6 +803,54 @@
       <div class="modal-actions">
         <button class="btn" onclick="closeTaskModal()">Cancel</button>
         <button class="btn primary" onclick="addTask()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Offer Local API Modal -->
+  <div class="modal-bg" id="offerModal" onclick="if(event.target===this)closeOfferModal()">
+    <div class="modal">
+      <h3>Share Unused API Credits</h3>
+      <div class="field">
+        <label>Provider</label>
+        <select id="offerProv">
+          <option value="anthropic">Anthropic (Claude)</option>
+          <option value="openai">OpenAI (GPT / o3)</option>
+          <option value="gemini">Google Gemini</option>
+          <option value="openrouter">OpenRouter</option>
+          <option value="demo">Demo / Zero-Cost Test Node</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Local API Key (stored only in ~/.unburn/keys.json)</label>
+        <input id="offerKey" type="password" placeholder="sk-... (leave empty for Demo)" />
+      </div>
+      <div class="field">
+        <label>Daily Share Cap ($ USD)</label>
+        <input id="offerCap" type="number" value="10" min="1" max="500" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn" onclick="closeOfferModal()">Cancel</button>
+        <button class="btn primary" onclick="saveOffer()">Enable Share</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Connect Peer Modal -->
+  <div class="modal-bg" id="peerModal" onclick="if(event.target===this)closePeerModal()">
+    <div class="modal">
+      <h3>Connect Swap Peer</h3>
+      <div class="field">
+        <label>Peer Unburn URL (LAN / Tailscale / Tunnel)</label>
+        <input id="peerUrl" placeholder="http://127.0.0.1:4243" />
+      </div>
+      <div class="field">
+        <label>Label (optional)</label>
+        <input id="peerName" placeholder="Alex's Anthropic Node" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn" onclick="closePeerModal()">Cancel</button>
+        <button class="btn primary" onclick="connectPeer()">Connect</button>
       </div>
     </div>
   </div>
@@ -860,7 +975,48 @@
       $('kMonthly').textContent = fmtIntUSD(s.total_monthly_usd);
       $('kCli').textContent = fmtUSD(state.scan.total_api_equiv_30d_usd);
       $('subCount').textContent = state.subscriptions.length;
-      $('swapUnused').textContent = `${fmtUSD(s.total_wasted_usd)} / MO`;
+
+      // Render SWAP Desk
+      if (state.swap) {
+        const sw = state.swap;
+        $('swEarned').textContent = '$' + Number(sw.earned_usd || 0).toFixed(4);
+        $('swSpent').textContent = '$' + Number(sw.spent_usd || 0).toFixed(4);
+        $('swNet').textContent = (sw.net_usd >= 0 ? '+$' : '-$') + Math.abs(Number(sw.net_usd || 0)).toFixed(4);
+        $('swVouchers').textContent = sw.unsettled_vouchers_count || 0;
+        $('swAddr').textContent = sw.address || '0x...';
+        $('swVault').textContent = `UnburnVault (${sw.vault_address}) · Chain ${sw.chain_id}`;
+
+        $('swOffers').innerHTML = (sw.offers && sw.offers.length) ? sw.offers.map(o => `
+          <div class="kv-row">
+            <div>
+              <div style="font-weight:700;text-transform:uppercase;font-size:11.5px">${o.provider}</div>
+              <div class="mono" style="color:var(--muted);font-size:11px">${o.key_hint || 'local'} · cap $${o.daily_cap_usd}/d</div>
+            </div>
+            <span class="badge ${o.share_enabled ? 'active' : 'underused'}"><span class="dot"></span>${o.share_enabled ? 'SHARING' : 'LOCAL ONLY'}</span>
+          </div>
+        `).join('') : `<div style="color:var(--muted);font-size:11.5px;text-transform:uppercase">No API providers shared yet.</div>`;
+
+        $('swPeers').innerHTML = (sw.peers && sw.peers.length) ? sw.peers.map(p => `
+          <div class="kv-row">
+            <div>
+              <div style="font-weight:700;text-transform:uppercase;font-size:11.5px">${p.name}</div>
+              <div class="mono" style="color:var(--muted);font-size:11px">${p.address.slice(0,10)}… · ${(p.offered_providers || []).join(', ') || 'none'}</div>
+            </div>
+            <button class="btn danger" style="padding:4px 8px;font-size:10px" onclick="removePeer('${p.id}')">Drop</button>
+          </div>
+        `).join('') : `<div style="color:var(--muted);font-size:11.5px;text-transform:uppercase">No peers connected.</div>`;
+
+        $('swLedger').innerHTML = (sw.ledger && sw.ledger.length) ? sw.ledger.map(l => `
+          <div class="kv-row">
+            <div>
+              <span class="badge ${l.direction === 'earned' ? 'active' : 'underused'}" style="margin-right:8px"><span class="dot"></span>${l.direction}</span>
+              <span style="font-weight:600;font-size:12px">${l.model}</span>
+              ${l.peer_address ? `<span class="mono" style="color:var(--muted);margin-left:8px">${l.peer_address.slice(0,10)}…</span>` : ''}
+            </div>
+            <div class="mono">$${Number(l.cost_usd || 0).toFixed(4)}${l.voucher_r ? ` · ${l.voucher_r.slice(0,10)}…` : ''}</div>
+          </div>
+        `).join('') : `<div style="color:var(--muted);font-size:11.5px;text-transform:uppercase">No swap vouchers signed yet.</div>`;
+      }
 
       renderChart(state.scan.daily_14d);
       renderSubRows('dashSubList', state.subscriptions, false);
@@ -926,6 +1082,86 @@
     function closeSubModal() { $('subModal').classList.remove('open'); }
     function openTaskModal() { $('taskModal').classList.add('open'); }
     function closeTaskModal() { $('taskModal').classList.remove('open'); }
+    function openOfferModal() { $('offerModal').classList.add('open'); }
+    function closeOfferModal() { $('offerModal').classList.remove('open'); }
+    function openPeerModal() { $('peerModal').classList.add('open'); }
+    function closePeerModal() { $('peerModal').classList.remove('open'); }
+
+    async function saveOffer() {
+      await fetch('/api/swap/offers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          provider: $('offerProv').value,
+          api_key: $('offerKey').value,
+          share_enabled: true,
+          daily_cap_usd: Number($('offerCap').value || 10)
+        })
+      });
+      $('offerKey').value = '';
+      closeOfferModal();
+      refresh();
+    }
+
+    async function scanEnvKeys() {
+      await fetch('/api/swap/scan-env', { method: 'POST' });
+      refresh();
+    }
+
+    async function connectPeer() {
+      const r = await fetch('/api/swap/peers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ endpoint: $('peerUrl').value, name: $('peerName').value })
+      });
+      if (!r.ok) {
+        const err = await r.json();
+        alert(err.error || 'Failed to connect peer');
+        return;
+      }
+      $('peerUrl').value = '';
+      $('peerName').value = '';
+      closePeerModal();
+      refresh();
+    }
+
+    async function removePeer(id) {
+      await fetch('/api/swap/peers/' + encodeURIComponent(id), { method: 'DELETE' });
+      refresh();
+    }
+
+    async function runSwapTest() {
+      const out = $('swOut');
+      out.style.display = 'block';
+      out.textContent = 'Signing EIP-712 voucher & routing via P2P...';
+      const r = await fetch('/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Unburn-Route': 'swap' },
+        body: JSON.stringify({
+          model: $('swModel').value,
+          messages: [{ role: 'user', content: $('swPrompt').value }]
+        })
+      });
+      const data = await r.json();
+      if (!r.ok) {
+        out.textContent = 'Error: ' + (data?.error?.message || JSON.stringify(data));
+      } else {
+        const peer = r.headers.get('X-Unburn-Peer') || 'local';
+        const cost = r.headers.get('X-Unburn-Cost-USD') || '0';
+        const sig = r.headers.get('X-Unburn-Voucher-R') || '';
+        $('swRouteMeta').textContent = `peer ${peer.slice(0,10)}… · $${cost} · r=${sig.slice(0,10)}…`;
+        out.textContent = data?.choices?.[0]?.message?.content || JSON.stringify(data, null, 2);
+      }
+      refresh();
+    }
+
+    async function exportSettlement() {
+      const r = await fetch('/api/swap/settlement');
+      const d = await r.json();
+      const out = $('swOut');
+      out.style.display = 'block';
+      out.textContent = JSON.stringify(d, null, 2);
+    }
 
     function applyPreset() {
       const id = $('presetSelect').value;

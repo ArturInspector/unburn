@@ -35,7 +35,7 @@ func main() {
 		}
 		return
 	case "version", "-v", "--version":
-		fmt.Println("unburn v0.3.0")
+		fmt.Println("unburn v0.4.0")
 		return
 	}
 
@@ -109,6 +109,7 @@ func runServer(st *store.Store) {
 	fmt.Printf("\n🔥 Unburn running at %s (%s/%s)\n", url, runtime.GOOS, runtime.GOARCH)
 	fmt.Printf("   • 100%% local — zero cloud tracking, zero credential custody\n")
 	fmt.Printf("   • Browser extension bridge ready at %s/api/telemetry/ping\n", url)
+	fmt.Printf("   • P2P Swap & OpenAI router ready at %s/v1/chat/completions\n", url)
 	fmt.Printf("   • Press Ctrl+C to stop\n\n")
 
 	if !slices.Contains(os.Args, "--no-open") {

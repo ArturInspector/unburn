@@ -13,12 +13,14 @@ import (
 	"github.com/ArturInspector/unburn/internal/pricing"
 	"github.com/ArturInspector/unburn/internal/scanner"
 	"github.com/ArturInspector/unburn/internal/store"
+	"github.com/ArturInspector/unburn/internal/swap"
 	"github.com/ArturInspector/unburn/internal/ui"
 )
 
-// Server exposes the local dashboard, live SSE stream, and Chrome Extension sync API on 127.0.0.1:4242.
+// Server exposes the local dashboard, live SSE stream, P2P swap engine, and /v1 OpenAI router on 127.0.0.1:4242.
 type Server struct {
 	Store    *store.Store
+	Swap     *swap.Engine
 	ScanOpts scanner.Options
 
 	mu       sync.RWMutex
@@ -38,13 +40,16 @@ type OverviewPayload struct {
 	Summary             store.Summary        `json:"summary"`
 	Queue               []store.QueueTask    `json:"queue"`
 	Presets             []pricing.Preset     `json:"presets"`
+	Swap                *swap.Overview       `json:"swap,omitempty"`
 	ExtensionConnected  bool                 `json:"extension_connected"`
 	ExtensionLastPingAt int64                `json:"extension_last_ping_at,omitempty"`
 }
 
 func New(st *store.Store, scanOpts scanner.Options) *Server {
+	sw, _ := swap.Open(st.DataDir())
 	srv := &Server{
 		Store:    st,
+		Swap:     sw,
 		ScanOpts: scanOpts,
 		clients:  make(map[chan []byte]struct{}),
 	}
@@ -119,8 +124,14 @@ func (s *Server) Overview() OverviewPayload {
 	st := s.Store.Snapshot()
 	connected := st.ExtensionLastPingAt > 0 && time.Since(time.Unix(st.ExtensionLastPingAt, 0)) < 30*time.Minute
 
+	var swapOv *swap.Overview
+	if s.Swap != nil {
+		ov := s.Swap.Overview()
+		swapOv = &ov
+	}
+
 	return OverviewPayload{
-		Version:             "0.3.0",
+		Version:             "0.4.0",
 		Platform:            runtime.GOOS + "/" + runtime.GOARCH,
 		Scan:                scan,
 		Subscriptions:       eval.Subscriptions,
@@ -128,6 +139,7 @@ func (s *Server) Overview() OverviewPayload {
 		Summary:             eval.Summary,
 		Queue:               st.Queue,
 		Presets:             pricing.Presets,
+		Swap:                swapOv,
 		ExtensionConnected:  connected,
 		ExtensionLastPingAt: st.ExtensionLastPingAt,
 	}
@@ -380,6 +392,153 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, http.StatusOK, map[string]any{"text": text, "summary": ov.Summary})
 	})
 
+	// --- P2P Swap Engine & OpenAI-Compatible Local Router (/v1/chat/completions) ---
+
+	mux.HandleFunc("/api/swap/info", func(w http.ResponseWriter, r *http.Request) {
+		if s.Swap == nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "swap engine unavailable"})
+			return
+		}
+		writeJSON(w, http.StatusOK, s.Swap.Info())
+	})
+
+	mux.HandleFunc("/api/swap/overview", func(w http.ResponseWriter, r *http.Request) {
+		if s.Swap == nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "swap engine unavailable"})
+			return
+		}
+		writeJSON(w, http.StatusOK, s.Swap.Overview())
+	})
+
+	mux.HandleFunc("/api/swap/offers", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || s.Swap == nil {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+			return
+		}
+		var in swap.ConfigureOfferInput
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
+			return
+		}
+		offer, err := s.Swap.ConfigureOffer(in)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		s.broadcastOverview()
+		writeJSON(w, http.StatusOK, offer)
+	})
+
+	mux.HandleFunc("/api/swap/scan-env", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || s.Swap == nil {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+			return
+		}
+		found := s.Swap.ScanEnvKeys()
+		s.broadcastOverview()
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "found": found, "swap": s.Swap.Overview()})
+	})
+
+	mux.HandleFunc("/api/swap/peers", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || s.Swap == nil {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+			return
+		}
+		var in struct {
+			Endpoint string `json:"endpoint"`
+			Name     string `json:"name"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
+			return
+		}
+		peer, err := s.Swap.ConnectPeer(r.Context(), in.Endpoint, in.Name)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		s.broadcastOverview()
+		writeJSON(w, http.StatusCreated, peer)
+	})
+
+	mux.HandleFunc("/api/swap/peers/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodDelete || s.Swap == nil {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+			return
+		}
+		id := strings.TrimPrefix(r.URL.Path, "/api/swap/peers/")
+		if !s.Swap.RemovePeer(id) {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "peer not found"})
+			return
+		}
+		s.broadcastOverview()
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	})
+
+	mux.HandleFunc("/api/swap/execute", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || s.Swap == nil {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+			return
+		}
+		var in swap.PeerExecRequest
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
+			return
+		}
+		resp, err := s.Swap.ExecuteAsProvider(r.Context(), in)
+		if err != nil {
+			writeJSON(w, http.StatusPaymentRequired, map[string]string{"error": err.Error()})
+			return
+		}
+		s.broadcastOverview()
+		writeJSON(w, http.StatusOK, resp)
+	})
+
+	mux.HandleFunc("/api/swap/settlement", func(w http.ResponseWriter, r *http.Request) {
+		if s.Swap == nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "swap engine unavailable"})
+			return
+		}
+		items := s.Swap.ExportBatchSettlement()
+		writeJSON(w, http.StatusOK, map[string]any{
+			"contract": "UnburnVault",
+			"chain_id": s.Swap.Info().ChainID,
+			"vault":    s.Swap.Info().VaultAddress,
+			"provider": s.Swap.Address(),
+			"items":    items,
+		})
+	})
+
+	// OpenAI-compatible local router: point Cursor / Cline / Aider / curl at http://127.0.0.1:4242/v1/chat/completions
+	mux.HandleFunc("/v1/chat/completions", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || s.Swap == nil {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+			return
+		}
+		var req swap.ChatRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
+			return
+		}
+		mode := r.Header.Get("X-Unburn-Route")
+		res, err := s.Swap.RouteChat(r.Context(), req, mode)
+		if err != nil {
+			writeJSON(w, http.StatusBadGateway, map[string]any{"error": map[string]string{"message": err.Error()}})
+			return
+		}
+		w.Header().Set("X-Unburn-Route", res.Route)
+		w.Header().Set("X-Unburn-Provider", res.Provider)
+		w.Header().Set("X-Unburn-Cost-USD", fmt.Sprintf("%.4f", res.CostUSD))
+		if res.PeerAddress != "" {
+			w.Header().Set("X-Unburn-Peer", res.PeerAddress)
+		}
+		if res.Voucher != nil {
+			w.Header().Set("X-Unburn-Voucher-R", res.Voucher.R)
+		}
+		s.broadcastOverview()
+		writeJSON(w, http.StatusOK, res.Response)
+	})
+
 	return withCORS(mux)
 }
 
@@ -387,7 +546,7 @@ func withCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Unburn-Route")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return
