@@ -693,6 +693,14 @@
             <span class="mono">http://127.0.0.1:4242/v1/chat/completions</span>
           </div>
           <div class="kv-row">
+            <span class="k">Blind Relay (NAT Orderbook)</span>
+            <div style="display:flex;gap:6px;align-items:center">
+              <span class="badge" id="swRelayBadge"><span class="dot"></span>OFFLINE</span>
+              <input id="swRelayUrl" placeholder="ws://127.0.0.1:4243/ws" style="width:220px;padding:5px 8px;font-size:11px" />
+              <button class="btn" style="padding:5px 10px" onclick="connectRelay()">Connect</button>
+            </div>
+          </div>
+          <div class="kv-row">
             <span class="k">Clearing Contract</span>
             <span class="mono" id="swVault">UnburnVault · Base (8453)</span>
           </div>
@@ -1001,6 +1009,11 @@
         $('swAddr').textContent = sw.address || '0x...';
         $('swVault').textContent = `UnburnVault (${sw.vault_address}) · Chain ${sw.chain_id}`;
         if ($('swTrustMode')) $('swTrustMode').value = sw.trust_mode || 'mutual_credit';
+        if ($('swRelayUrl') && document.activeElement !== $('swRelayUrl')) $('swRelayUrl').value = sw.relay_url || '';
+        if ($('swRelayBadge')) {
+          $('swRelayBadge').className = 'badge ' + (sw.relay_connected ? 'active' : '');
+          $('swRelayBadge').innerHTML = `<span class="dot"></span>${sw.relay_connected ? 'ONLINE' : 'OFFLINE'}`;
+        }
 
         $('swOffers').innerHTML = (sw.offers && sw.offers.length) ? sw.offers.map(o => `
           <div class="kv-row">
@@ -1133,6 +1146,20 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ trust_mode: mode })
       });
+      refresh();
+    }
+
+    async function connectRelay() {
+      const r = await fetch('/api/swap/relay', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ relay_url: $('swRelayUrl').value })
+      });
+      if (!r.ok) {
+        const err = await r.json();
+        alert(err.error || 'Relay connection failed');
+        return;
+      }
       refresh();
     }
 

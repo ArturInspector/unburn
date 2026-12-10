@@ -1,0 +1,322 @@
+//go:build linux
+
+package tray
+
+import (
+	"fmt"
+	"math"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/ArturInspector/unburn/desktop/gnome"
+	"github.com/ArturInspector/unburn/internal/server"
+	"github.com/godbus/dbus/v5"
+	"github.com/godbus/dbus/v5/introspect"
+	"github.com/godbus/dbus/v5/prop"
+)
+
+type px struct {
+	W, H int32
+	Data []byte
+}
+
+type menuLayout struct {
+	ID       int32
+	Props    map[string]dbus.Variant
+	Children []dbus.Variant
+}
+
+type sniItem struct {
+	srv      *server.Server
+	url      string
+	conn     *dbus.Conn
+	props    *prop.Properties
+	mu       sync.Mutex
+	revision uint32
+}
+
+func (s *sniItem) Activate(x, y int32) *dbus.Error {
+	openURL(s.url)
+	return nil
+}
+
+func (s *sniItem) SecondaryActivate(x, y int32) *dbus.Error {
+	openURL(s.url)
+	return nil
+}
+
+func (s *sniItem) ContextMenu(x, y int32) *dbus.Error {
+	return nil
+}
+
+func (s *sniItem) Scroll(delta int32, orientation string) *dbus.Error {
+	return nil
+}
+
+type dbusMenu struct {
+	item *sniItem
+}
+
+func (m *dbusMenu) GetLayout(parentId int32, recursionDepth int32, propertyNames []string) (uint32, menuLayout, *dbus.Error) {
+	ov := m.item.srv.Overview()
+	m.item.mu.Lock()
+	rev := m.item.revision
+	m.item.mu.Unlock()
+
+	children := []dbus.Variant{
+		dbus.MakeVariant(menuLayout{
+			ID: 1,
+			Props: map[string]dbus.Variant{
+				"label":   dbus.MakeVariant(fmt.Sprintf("UNBURN  $%.2f · %d%% WASTED", ov.Summary.TotalExtractedUSD, ov.Summary.WastePct)),
+				"enabled": dbus.MakeVariant(false),
+			},
+		}),
+		dbus.MakeVariant(menuLayout{
+			ID:    2,
+			Props: map[string]dbus.Variant{"type": dbus.MakeVariant("separator")},
+		}),
+	}
+
+	nextID := int32(10)
+	for i, sub := range ov.Subscriptions {
+		if i >= 4 {
+			break
+		}
+		name := strings.ToUpper(strings.TrimSpace(strings.Split(sub.Name, "($")[0]))
+		children = append(children, dbus.MakeVariant(menuLayout{
+			ID: nextID,
+			Props: map[string]dbus.Variant{
+				"label": dbus.MakeVariant(fmt.Sprintf("%s  $%.0f · %d%%", name, sub.MonthlyUSD, sub.UtilizationPct)),
+			},
+		}))
+		nextID++
+	}
+
+	children = append(children,
+		dbus.MakeVariant(menuLayout{
+			ID:    50,
+			Props: map[string]dbus.Variant{"type": dbus.MakeVariant("separator")},
+		}),
+		dbus.MakeVariant(menuLayout{
+			ID:    100,
+			Props: map[string]dbus.Variant{"label": dbus.MakeVariant("OPEN DASHBOARD ↗")},
+		}),
+		dbus.MakeVariant(menuLayout{
+			ID:    101,
+			Props: map[string]dbus.Variant{"label": dbus.MakeVariant("RESCAN ACCOUNTS")},
+		}),
+	)
+
+	root := menuLayout{
+		ID:       0,
+		Props:    map[string]dbus.Variant{"children-display": dbus.MakeVariant("submenu")},
+		Children: children,
+	}
+	return rev, root, nil
+}
+
+func (m *dbusMenu) GetGroupProperties(ids []int32, propertyNames []string) ([]struct {
+	ID    int32
+	Props map[string]dbus.Variant
+}, *dbus.Error) {
+	return nil, nil
+}
+
+func (m *dbusMenu) GetProperty(id int32, name string) (dbus.Variant, *dbus.Error) {
+	return dbus.MakeVariant(""), nil
+}
+
+func (m *dbusMenu) Event(id int32, eventId string, data dbus.Variant, timestamp uint32) *dbus.Error {
+	if eventId != "clicked" {
+		return nil
+	}
+	switch {
+	case id == 100:
+		openURL(m.item.url)
+	case id == 101:
+		go m.item.srv.RunLocalDiscovery()
+	case id >= 10 && id < 50:
+		ov := m.item.srv.Overview()
+		idx := int(id - 10)
+		if idx >= 0 && idx < len(ov.Subscriptions) && ov.Subscriptions[idx].ManageURL != "" {
+			openURL(ov.Subscriptions[idx].ManageURL)
+		} else {
+			openURL(m.item.url)
+		}
+	}
+	return nil
+}
+
+func (m *dbusMenu) EventGroup(events []struct {
+	ID        int32
+	EventID   string
+	Data      dbus.Variant
+	Timestamp uint32
+}) ([]int32, *dbus.Error) {
+	for _, ev := range events {
+		_ = m.Event(ev.ID, ev.EventID, ev.Data, ev.Timestamp)
+	}
+	return nil, nil
+}
+
+func (m *dbusMenu) AboutToShow(id int32) (bool, *dbus.Error) {
+	m.item.bumpMenu()
+	return true, nil
+}
+
+func (m *dbusMenu) AboutToShowGroup(ids []int32) ([]int32, []int32, *dbus.Error) {
+	return nil, nil, nil
+}
+
+func (s *sniItem) bumpMenu() {
+	s.mu.Lock()
+	s.revision++
+	rev := s.revision
+	s.mu.Unlock()
+	_ = s.conn.Emit(dbus.ObjectPath("/MenuBar"), "com.canonical.dbusmenu.LayoutUpdated", rev, int32(0))
+}
+
+func ensureIconThemeDir() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	dir := filepath.Join(home, ".unburn", "icons")
+	_ = os.MkdirAll(dir, 0o755)
+	if data, err := gnome.ExtensionFS.ReadFile("unburn@unburn.app/unburn-flame.svg"); err == nil {
+		_ = os.WriteFile(filepath.Join(dir, "unburn.svg"), data, 0o644)
+	}
+	return dir
+}
+
+func flamePixmap() []px {
+	const sz = 24
+	buf := make([]byte, sz*sz*4)
+	cx, cy := 12.0, 13.5
+	for y := 0; y < sz; y++ {
+		for x := 0; x < sz; x++ {
+			dx := (float64(x) + 0.5 - cx) / 7.5
+			dy := (float64(y) + 0.5 - cy) / 9.5
+			taper := 1.0 - math.Max(0, -dy)*0.72
+			if taper < 0.15 {
+				taper = 0.15
+			}
+			r := (dx*dx)/(taper*taper) + dy*dy
+			inner := ((dx-0.12)*(dx-0.12))/0.22 + ((dy-0.28)*(dy-0.28))/0.30
+			if r <= 1.0 && inner > 0.45 {
+				off := (y*sz + x) * 4
+				buf[off+0] = 0xFF
+				buf[off+1] = 0xFF
+				buf[off+2] = 0x6A
+				buf[off+3] = 0x00
+			}
+		}
+	}
+	return []px{{W: sz, H: sz, Data: buf}}
+}
+
+func Start(srv *server.Server, dashURL string, stop <-chan struct{}) {
+	go func() {
+		conn, err := dbus.SessionBus()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+
+		busName := fmt.Sprintf("org.kde.StatusNotifierItem-%d-1", os.Getpid())
+		if _, err := conn.RequestName(busName, dbus.NameFlagDoNotQueue); err != nil {
+			return
+		}
+
+		item := &sniItem{srv: srv, url: dashURL, conn: conn, revision: 1}
+		menu := &dbusMenu{item: item}
+
+		iconDir := ensureIconThemeDir()
+		propsSpec := map[string]map[string]*prop.Prop{
+			"org.kde.StatusNotifierItem": {
+				"Category":        {Value: "ApplicationStatus"},
+				"Id":              {Value: "unburn"},
+				"Title":           {Value: "UNBURN"},
+				"Status":          {Value: "Active"},
+				"IconName":        {Value: "unburn"},
+				"IconThemePath":   {Value: iconDir},
+				"IconPixmap":      {Value: flamePixmap()},
+				"ItemIsMenu":      {Value: true},
+				"Menu":            {Value: dbus.ObjectPath("/MenuBar")},
+				"XAyatanaLabel":   {Value: "UNBURN"},
+				"XAyatanaLabelGuide": {Value: "$999 · 99%"},
+			},
+		}
+		p, err := prop.Export(conn, dbus.ObjectPath("/StatusNotifierItem"), propsSpec)
+		if err != nil {
+			return
+		}
+		item.props = p
+
+		menuPropsSpec := map[string]map[string]*prop.Prop{
+			"com.canonical.dbusmenu": {
+				"Version":       {Value: uint32(3)},
+				"TextDirection": {Value: "ltr"},
+				"Status":        {Value: "normal"},
+				"IconThemePath": {Value: []string{iconDir}},
+			},
+		}
+		_, _ = prop.Export(conn, dbus.ObjectPath("/MenuBar"), menuPropsSpec)
+
+		_ = conn.Export(item, dbus.ObjectPath("/StatusNotifierItem"), "org.kde.StatusNotifierItem")
+		_ = conn.Export(menu, dbus.ObjectPath("/MenuBar"), "com.canonical.dbusmenu")
+		_ = conn.Export(introspect.NewIntrospectable(&introspect.Node{
+			Name: "/StatusNotifierItem",
+			Interfaces: []introspect.Interface{
+				introspect.IntrospectData,
+				prop.IntrospectData,
+				{
+					Name:    "org.kde.StatusNotifierItem",
+					Methods: introspect.Methods(item),
+				},
+			},
+		}), dbus.ObjectPath("/StatusNotifierItem"), "org.freedesktop.DBus.Introspectable")
+		_ = conn.Export(introspect.NewIntrospectable(&introspect.Node{
+			Name: "/MenuBar",
+			Interfaces: []introspect.Interface{
+				introspect.IntrospectData,
+				prop.IntrospectData,
+				{
+					Name:    "com.canonical.dbusmenu",
+					Methods: introspect.Methods(menu),
+				},
+			},
+		}), dbus.ObjectPath("/MenuBar"), "org.freedesktop.DBus.Introspectable")
+
+		watcher := conn.Object("org.kde.StatusNotifierWatcher", dbus.ObjectPath("/StatusNotifierWatcher"))
+		_ = watcher.Call("org.kde.StatusNotifierWatcher.RegisterStatusNotifierItem", 0, busName).Err
+
+		updateLabel := func() {
+			ov := srv.Overview()
+			lbl := fmt.Sprintf("$%.0f · %d%%", ov.Summary.TotalExtractedUSD, ov.Summary.WastePct)
+			p.SetMust("org.kde.StatusNotifierItem", "XAyatanaLabel", lbl)
+			_ = conn.Emit(dbus.ObjectPath("/StatusNotifierItem"), "org.kde.StatusNotifierItem.XAyatanaNewLabel", lbl, "$999 · 99%")
+			item.bumpMenu()
+		}
+		updateLabel()
+
+		ticker := time.NewTicker(15 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-stop:
+				return
+			case <-ticker.C:
+				updateLabel()
+			}
+		}
+	}()
+}
+
+func openURL(u string) {
+	_ = exec.Command("xdg-open", u).Start()
+}

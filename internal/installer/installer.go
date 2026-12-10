@@ -128,6 +128,24 @@ WantedBy=default.target
 		}
 	}
 
+	iconDir := filepath.Join(home, ".local", "share", "icons", "hicolor", "scalable", "apps")
+	_ = os.MkdirAll(iconDir, 0o755)
+	if svg, err := gnome.ExtensionFS.ReadFile(gnomeUUID + "/unburn-flame.svg"); err == nil {
+		_ = os.WriteFile(filepath.Join(iconDir, "unburn.svg"), svg, 0o644)
+	}
+	appsDir := filepath.Join(home, ".local", "share", "applications")
+	_ = os.MkdirAll(appsDir, 0o755)
+	desktopEntry := `[Desktop Entry]
+Type=Application
+Name=UNBURN
+Comment=Local AI Subscription & P2P Swap Monitor
+Exec=xdg-open http://127.0.0.1:4242
+Icon=unburn
+Terminal=false
+Categories=Utility;Development;
+`
+	_ = os.WriteFile(filepath.Join(appsDir, "unburn.desktop"), []byte(desktopEntry), 0o644)
+
 	enabledErr := exec.Command("gnome-extensions", "enable", gnomeUUID).Run()
 
 	fmt.Println("Installed Unburn for Linux:")

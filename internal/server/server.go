@@ -95,7 +95,6 @@ func (s *Server) broadcastOverview() {
 	}
 }
 
-// StartScheduler runs an immediate async log scan + a 15s background loop for live SSE push and Auto-Burn triggers.
 func (s *Server) StartScheduler(stop <-chan struct{}) {
 	go func() {
 		runOnce := func() {
@@ -108,8 +107,11 @@ func (s *Server) StartScheduler(stop <-chan struct{}) {
 			s.broadcastOverview()
 		}
 		runOnce()
+		if s.Swap != nil {
+			go s.Swap.AutoConnectRelay()
+		}
 
-		ticker := time.NewTicker(15 * time.Second)
+		ticker := time.NewTicker(3 * time.Minute)
 		defer ticker.Stop()
 		for {
 			select {
@@ -480,6 +482,26 @@ func (s *Server) Handler() http.Handler {
 		}
 		s.broadcastOverview()
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	})
+
+	mux.HandleFunc("/api/swap/relay", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || s.Swap == nil {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+			return
+		}
+		var in struct {
+			RelayURL string `json:"relay_url"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
+			return
+		}
+		if err := s.Swap.ConnectRelay(in.RelayURL); err != nil {
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+			return
+		}
+		s.broadcastOverview()
+		writeJSON(w, http.StatusOK, s.Swap.Overview())
 	})
 
 	mux.HandleFunc("/api/swap/config", func(w http.ResponseWriter, r *http.Request) {

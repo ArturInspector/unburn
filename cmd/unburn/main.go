@@ -15,6 +15,7 @@ import (
 	"github.com/ArturInspector/unburn/internal/scanner"
 	"github.com/ArturInspector/unburn/internal/server"
 	"github.com/ArturInspector/unburn/internal/store"
+	"github.com/ArturInspector/unburn/internal/tray"
 )
 
 func main() {
@@ -106,6 +107,7 @@ func runServer(st *store.Store) {
 	srv.StartScheduler(stop)
 
 	url := "http://" + addr
+	tray.Start(srv, url, stop)
 	fmt.Printf("\n🔥 Unburn running at %s (%s/%s)\n", url, runtime.GOOS, runtime.GOARCH)
 	fmt.Printf("   • 100%% local — zero cloud tracking, zero credential custody\n")
 	fmt.Printf("   • Browser extension bridge ready at %s/api/telemetry/ping\n", url)

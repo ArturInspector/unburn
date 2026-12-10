@@ -31,7 +31,6 @@ type ProviderOffer struct {
 	KeyHint        string  `json:"key_hint,omitempty"`
 }
 
-// Peer represents another Unburn node connected for P2P API credit clearing.
 type Peer struct {
 	ID               string             `json:"id"`
 	Name             string             `json:"name"`
@@ -40,6 +39,7 @@ type Peer struct {
 	OfferedProviders []string           `json:"offered_providers"`
 	ProviderRates    map[string]float64 `json:"provider_rates,omitempty"`
 	TrustMode        string             `json:"trust_mode,omitempty"`
+	ViaRelay         bool               `json:"via_relay,omitempty"`
 	LastSeenUnix     int64              `json:"last_seen_unix"`
 }
 
@@ -60,18 +60,18 @@ type LedgerEntry struct {
 	VoucherR       string  `json:"voucher_r,omitempty"`
 }
 
-// SwapState is persisted locally at ~/.unburn/swap.json (no secret keys inside).
 type SwapState struct {
 	ChainID                uint64                   `json:"chain_id"`
 	VaultAddress           string                   `json:"vault_address"`
-	TrustMode              string                   `json:"trust_mode"` // mutual_credit | trustless
+	TrustMode              string                   `json:"trust_mode"`
 	BaseRPCURL             string                   `json:"base_rpc_url,omitempty"`
+	RelayURL               string                   `json:"relay_url,omitempty"`
 	MaxUnsettledPerPeerUSD float64                  `json:"max_unsettled_per_peer_usd"`
 	Offers                 map[string]ProviderOffer `json:"offers"`
 	Peers                  []Peer                   `json:"peers"`
-	OutboundChannels       map[string]Voucher       `json:"outbound_channels"` // providerAddr -> latest finalized voucher we signed
-	InboundChannels        map[string]Voucher       `json:"inbound_channels"`  // payerAddr -> latest verified voucher received
-	SettledInbound         map[string]uint64        `json:"settled_inbound"`   // payerAddr -> already settled on-chain
+	OutboundChannels       map[string]Voucher       `json:"outbound_channels"`
+	InboundChannels        map[string]Voucher       `json:"inbound_channels"`
+	SettledInbound         map[string]uint64        `json:"settled_inbound"`
 	Ledger                 []LedgerEntry            `json:"ledger"`
 }
 
@@ -86,13 +86,14 @@ type NodeInfo struct {
 	MaxUnsettledPerPeerUSD float64            `json:"max_unsettled_per_peer_usd"`
 }
 
-// Overview summarizes the local P2P clearing desk for the Dashboard SWAP tab.
 type Overview struct {
 	Address                string          `json:"address"`
 	ChainID                uint64          `json:"chain_id"`
 	VaultAddress           string          `json:"vault_address"`
 	TrustMode              string          `json:"trust_mode"`
 	BaseRPCURL             string          `json:"base_rpc_url"`
+	RelayURL               string          `json:"relay_url,omitempty"`
+	RelayConnected         bool            `json:"relay_connected"`
 	MaxUnsettledPerPeerUSD float64         `json:"max_unsettled_per_peer_usd"`
 	Offers                 []ProviderOffer `json:"offers"`
 	Peers                  []Peer          `json:"peers"`
@@ -201,18 +202,20 @@ type pendingFinalization struct {
 	CreatedAt      time.Time
 }
 
-// Engine manages the local secp256k1 wallet, opt-in API pool, P2P peers, Base RPC oracle, and 2-phase clearing ledger.
 type Engine struct {
-	mu        sync.Mutex
-	dataDir   string
-	statePath string
-	keysPath  string
-	wallet    *Wallet
-	oracle    BalanceOracle
-	state     SwapState
-	keys      map[string]string // provider -> local API key (never serialized to swap.json or HTTP)
-	pending   map[string]pendingFinalization
-	completed map[string]PeerExecResponse
+	mu         sync.Mutex
+	dataDir    string
+	statePath  string
+	keysPath   string
+	wallet     *Wallet
+	oracle     BalanceOracle
+	state      SwapState
+	keys       map[string]string
+	pending    map[string]pendingFinalization
+	completed  map[string]PeerExecResponse
+	relayMu    sync.Mutex
+	relayConn  *relayClient
+	relayPeers []Peer
 }
 
 // Open initializes the local swap wallet, clearing ledger, Base RPC oracle, and private key store.
@@ -350,6 +353,7 @@ func (e *Engine) UpdateConfig(in UpdateConfigInput) (Overview, error) {
 	if err != nil {
 		return Overview{}, err
 	}
+	_ = e.publishRelayRegister()
 	return e.Overview(), nil
 }
 
@@ -422,15 +426,33 @@ func (e *Engine) Overview() Overview {
 		rev[i] = ledger[len(ledger)-1-i]
 	}
 
+	e.relayMu.Lock()
+	relayConnected := e.relayConn != nil
+	rPeers := append([]Peer(nil), e.relayPeers...)
+	e.relayMu.Unlock()
+
+	allPeers := append([]Peer(nil), e.state.Peers...)
+	seen := make(map[string]bool, len(allPeers))
+	for _, p := range allPeers {
+		seen[p.Address] = true
+	}
+	for _, rp := range rPeers {
+		if !seen[rp.Address] {
+			allPeers = append(allPeers, rp)
+		}
+	}
+
 	return Overview{
 		Address:                e.wallet.Address,
 		ChainID:                e.state.ChainID,
 		VaultAddress:           e.state.VaultAddress,
 		TrustMode:              e.state.TrustMode,
 		BaseRPCURL:             e.state.BaseRPCURL,
+		RelayURL:               e.state.RelayURL,
+		RelayConnected:         relayConnected,
 		MaxUnsettledPerPeerUSD: e.state.MaxUnsettledPerPeerUSD,
 		Offers:                 offers,
-		Peers:                  append([]Peer(nil), e.state.Peers...),
+		Peers:                  allPeers,
 		EarnedMicroUSDC:        earnedMicro,
 		SpentMicroUSDC:         spentMicro,
 		NettedOffChainMicro:    nettedMicro,
@@ -483,6 +505,7 @@ func (e *Engine) ConfigureOffer(in ConfigureOfferInput) (ProviderOffer, error) {
 	if err := e.saveStateLocked(); err != nil {
 		return ProviderOffer{}, err
 	}
+	go func() { _ = e.publishRelayRegister() }()
 	return cur, nil
 }
 
@@ -881,31 +904,36 @@ func (e *Engine) RouteChat(ctx context.Context, req ChatRequest, mode string) (R
 		return RouteResult{}, fmt.Errorf("sign pre-auth voucher: %w", err)
 	}
 
-	// Phase 1: Send Pre-Auth + Request to provider
-	body, _ := json.Marshal(PeerExecRequest{RequestID: reqID, Request: req, Voucher: preAuthVoucher})
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, peer.Endpoint+"/api/swap/execute", bytes.NewReader(body))
-	if err != nil {
-		return RouteResult{}, err
-	}
-	httpReq.Header.Set("Content-Type", "application/json")
-
-	client := &http.Client{Timeout: 65 * time.Second}
-	httpResp, err := client.Do(httpReq)
-	if err != nil {
-		return RouteResult{}, fmt.Errorf("peer request failed: %w", err)
-	}
-	defer httpResp.Body.Close()
-	raw, _ := io.ReadAll(io.LimitReader(httpResp.Body, 4<<20))
-	if httpResp.StatusCode != http.StatusOK {
-		return RouteResult{}, fmt.Errorf("peer rejected swap (%d): %s", httpResp.StatusCode, strings.TrimSpace(string(raw)))
-	}
-
 	var execResp PeerExecResponse
-	if err := json.Unmarshal(raw, &execResp); err != nil {
-		return RouteResult{}, fmt.Errorf("invalid peer response: %w", err)
+	execPayload := PeerExecRequest{RequestID: reqID, Request: req, Voucher: preAuthVoucher}
+	viaRelay := strings.HasPrefix(peer.Endpoint, "relay://")
+	client := &http.Client{Timeout: 65 * time.Second}
+
+	if viaRelay {
+		if err := e.callRelayRPC(ctx, peer.Address, "execute", execPayload, &execResp); err != nil {
+			return RouteResult{}, fmt.Errorf("peer rejected swap via relay: %w", err)
+		}
+	} else {
+		body, _ := json.Marshal(execPayload)
+		httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, peer.Endpoint+"/api/swap/execute", bytes.NewReader(body))
+		if err != nil {
+			return RouteResult{}, err
+		}
+		httpReq.Header.Set("Content-Type", "application/json")
+		httpResp, err := client.Do(httpReq)
+		if err != nil {
+			return RouteResult{}, fmt.Errorf("peer request failed: %w", err)
+		}
+		defer httpResp.Body.Close()
+		raw, _ := io.ReadAll(io.LimitReader(httpResp.Body, 4<<20))
+		if httpResp.StatusCode != http.StatusOK {
+			return RouteResult{}, fmt.Errorf("peer rejected swap (%d): %s", httpResp.StatusCode, strings.TrimSpace(string(raw)))
+		}
+		if err := json.Unmarshal(raw, &execResp); err != nil {
+			return RouteResult{}, fmt.Errorf("invalid peer response: %w", err)
+		}
 	}
 
-	// Independently verify provider's exact metered bill against returned usage + advertised rate
 	expectedMicro := ActualCostMicroUSDC(req.Model, execResp.Response.Usage, peerRate)
 	billedMicro := execResp.ActualCostMicroUSDC
 	if billedMicro == 0 {
@@ -915,7 +943,6 @@ func (e *Engine) RouteChat(ctx context.Context, req ChatRequest, mode string) (R
 		return RouteResult{}, fmt.Errorf("provider overcharge rejected: billed %d microUSDC, expected %d", billedMicro, expectedMicro)
 	}
 
-	// Phase 2: Sign EXACT cumulative voucher and commit to POST /api/swap/finalize
 	finalVoucher := preAuthVoucher
 	finalized := false
 	committedMicro := preAuthMicro
@@ -923,16 +950,26 @@ func (e *Engine) RouteChat(ctx context.Context, req ChatRequest, mode string) (R
 	if execResp.FinalizeRequired {
 		exactVoucher, signErr := e.wallet.SignVoucher(peer.Address, baseCum+billedMicro, expiry, chainID, vaultAddr)
 		if signErr == nil {
-			finBody, _ := json.Marshal(PeerFinalizeRequest{RequestID: reqID, FinalVoucher: exactVoucher})
-			finReq, _ := http.NewRequestWithContext(ctx, http.MethodPost, peer.Endpoint+"/api/swap/finalize", bytes.NewReader(finBody))
-			finReq.Header.Set("Content-Type", "application/json")
-			if finResp, fErr := client.Do(finReq); fErr == nil {
-				_, _ = io.Copy(io.Discard, finResp.Body)
-				finResp.Body.Close()
-				if finResp.StatusCode == http.StatusOK {
+			finPayload := PeerFinalizeRequest{RequestID: reqID, FinalVoucher: exactVoucher}
+			if viaRelay {
+				var finAck PeerFinalizeResponse
+				if err := e.callRelayRPC(ctx, peer.Address, "finalize", finPayload, &finAck); err == nil && finAck.OK {
 					finalVoucher = exactVoucher
 					committedMicro = billedMicro
 					finalized = true
+				}
+			} else {
+				finBody, _ := json.Marshal(finPayload)
+				finReq, _ := http.NewRequestWithContext(ctx, http.MethodPost, peer.Endpoint+"/api/swap/finalize", bytes.NewReader(finBody))
+				finReq.Header.Set("Content-Type", "application/json")
+				if finResp, fErr := client.Do(finReq); fErr == nil {
+					_, _ = io.Copy(io.Discard, finResp.Body)
+					finResp.Body.Close()
+					if finResp.StatusCode == http.StatusOK {
+						finalVoucher = exactVoucher
+						committedMicro = billedMicro
+						finalized = true
+					}
 				}
 			}
 		}
@@ -1039,12 +1076,19 @@ func (e *Engine) ExportSettlement() SettlementExport {
 
 func (e *Engine) findCheapestPeerForProvider(prov string) (Peer, float64, bool) {
 	e.mu.Lock()
-	defer e.mu.Unlock()
+	directPeers := append([]Peer(nil), e.state.Peers...)
+	e.mu.Unlock()
+
+	e.relayMu.Lock()
+	relayPeers := append([]Peer(nil), e.relayPeers...)
+	e.relayMu.Unlock()
+
+	all := append(directPeers, relayPeers...)
 	var best Peer
 	bestRate := math.MaxFloat64
 	found := false
 
-	for _, p := range e.state.Peers {
+	for _, p := range all {
 		for _, offered := range p.OfferedProviders {
 			if strings.EqualFold(offered, prov) {
 				rate := 1.0
