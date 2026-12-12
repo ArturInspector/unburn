@@ -842,8 +842,26 @@
 
       <section id="view-autoburn" class="view">
         <div class="page-head">
-          <h1 class="page-title">Auto-Burn Queue</h1>
-          <button class="btn primary" onclick="openTaskModal()">+ Add Task</button>
+          <h1 class="page-title">Auto-Burn</h1>
+          <button class="btn primary" onclick="openTaskModal()">+ Custom Task</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px">
+          <button class="panel" style="margin-bottom:0;text-align:left;cursor:pointer;border-color:var(--line-strong)" onclick="quickPresetTask('diff')">
+            <div style="font-weight:700;margin-bottom:4px">Review Git Diff</div>
+            <div class="mono" style="font-size:10.5px;color:var(--muted)">Claude Code | 45m</div>
+          </button>
+          <button class="panel" style="margin-bottom:0;text-align:left;cursor:pointer;border-color:var(--line-strong)" onclick="quickPresetTask('tests')">
+            <div style="font-weight:700;margin-bottom:4px">Missing Unit Tests</div>
+            <div class="mono" style="font-size:10.5px;color:var(--muted)">Claude Code | 45m</div>
+          </button>
+          <button class="panel" style="margin-bottom:0;text-align:left;cursor:pointer;border-color:var(--line-strong)" onclick="quickPresetTask('audit')">
+            <div style="font-weight:700;margin-bottom:4px">Security &amp; Bug Hunt</div>
+            <div class="mono" style="font-size:10.5px;color:var(--muted)">Codex CLI | 30m</div>
+          </button>
+          <button class="panel" style="margin-bottom:0;text-align:left;cursor:pointer;border-color:var(--line-strong)" onclick="quickPresetTask('docs')">
+            <div style="font-weight:700;margin-bottom:4px">Sync README Docs</div>
+            <div class="mono" style="font-size:10.5px;color:var(--muted)">Claude Code | 60m</div>
+          </button>
         </div>
         <div class="panel" id="queuePanel"></div>
       </section>
@@ -892,27 +910,33 @@
 
   <div class="modal-bg" id="taskModal" onclick="if(event.target===this)closeTaskModal()">
     <div class="modal">
-      <h3>Add Auto-Burn Task</h3>
+      <h3>Auto-Burn Task</h3>
       <div class="field">
         <label>Title</label>
-        <input id="taskTitle" placeholder="Generate test suite before reset" />
+        <input id="taskTitle" placeholder="Review changed files before reset" />
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 120px;gap:10px">
+        <div class="field">
+          <label>Agent</label>
+          <select id="taskTarget">
+            <option value="claude">Claude Code</option>
+            <option value="codex">Codex CLI</option>
+            <option value="antigravity">Antigravity</option>
+            <option value="gemini">Gemini CLI</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Before Reset (m)</label>
+          <input id="taskMin" type="number" value="45" min="5" max="240" />
+        </div>
       </div>
       <div class="field">
-        <label>Source</label>
-        <select id="taskTarget">
-          <option value="claude">Claude Code</option>
-          <option value="codex">Codex CLI</option>
-          <option value="antigravity">Antigravity</option>
-          <option value="gemini">Gemini CLI</option>
-        </select>
+        <label>Project Folder (CWD)</label>
+        <input id="taskCwd" placeholder="/path/to/repo (optional)" />
       </div>
       <div class="field">
         <label>Command</label>
-        <input id="taskCmd" placeholder='claude -p "review changed files"' />
-      </div>
-      <div class="field">
-        <label>Trigger Before Reset (min)</label>
-        <input id="taskMin" type="number" value="45" min="5" max="240" />
+        <input id="taskCmd" placeholder='claude -p "review git diff for bugs"' />
       </div>
       <div class="modal-actions">
         <button class="btn" onclick="closeTaskModal()">Cancel</button>
@@ -1710,6 +1734,22 @@
       try { await navigator.clipboard.writeText(text); } catch {}
     }
 
+    function quickPresetTask(kind) {
+      const presets = {
+        diff:  { title: 'Review Git Diff', target: 'claude', cmd: 'claude -p "review git diff for real bugs and edge cases"', min: 45 },
+        tests: { title: 'Generate Missing Tests', target: 'claude', cmd: 'claude -p "write minimal high-signal unit tests for recent changes"', min: 45 },
+        audit: { title: 'Security & Bug Hunt', target: 'codex', cmd: 'codex exec "audit changed files for race conditions and security issues"', min: 30 },
+        docs:  { title: 'Sync README Docs', target: 'claude', cmd: 'claude -p "update README.md to match current CLI flags and routes"', min: 60 }
+      };
+      const p = presets[kind];
+      if (!p) return;
+      $('taskTitle').value = p.title;
+      $('taskTarget').value = p.target;
+      $('taskCmd').value = p.cmd;
+      $('taskMin').value = p.min;
+      openTaskModal();
+    }
+
     async function addTask() {
       await fetch('/api/queue', {
         method: 'POST',
@@ -1717,6 +1757,7 @@
         body: JSON.stringify({
           title: $('taskTitle').value,
           target_source: $('taskTarget').value,
+          cwd: $('taskCwd') ? $('taskCwd').value.trim() : '',
           command: $('taskCmd').value,
           trigger_before_reset_min: Number($('taskMin').value || 45),
           min_unused_pct: 30

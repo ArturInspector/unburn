@@ -118,19 +118,19 @@ func (m *dbusMenu) GetLayout(parentId int32, recursionDepth int32, propertyNames
 		}),
 		dbus.MakeVariant(menuLayout{
 			ID:    98,
-			Props: map[string]dbus.Variant{"label": dbus.MakeVariant("CREDIT EXCHANGE ↗")},
+			Props: map[string]dbus.Variant{"label": dbus.MakeVariant("UNBURN MARKET ↗")},
 		}),
 		dbus.MakeVariant(menuLayout{
 			ID:    99,
-			Props: map[string]dbus.Variant{"label": dbus.MakeVariant("OPEN MINI WIDGET")},
+			Props: map[string]dbus.Variant{"label": dbus.MakeVariant("MINI WIDGET")},
 		}),
 		dbus.MakeVariant(menuLayout{
 			ID:    100,
-			Props: map[string]dbus.Variant{"label": dbus.MakeVariant("OPEN LIVE VIEW ↗")},
+			Props: map[string]dbus.Variant{"label": dbus.MakeVariant("QUOTAS ↗")},
 		}),
 		dbus.MakeVariant(menuLayout{
 			ID:    101,
-			Props: map[string]dbus.Variant{"label": dbus.MakeVariant("RESCAN TOOLS")},
+			Props: map[string]dbus.Variant{"label": dbus.MakeVariant("RESCAN")},
 		}),
 	)
 
@@ -159,7 +159,7 @@ func (m *dbusMenu) Event(id int32, eventId string, data dbus.Variant, timestamp 
 	}
 	switch {
 	case id == 98:
-		openURL(m.item.url + "/#swap")
+		openURL("http://127.0.0.1:4243/")
 	case id == 99:
 		openMiniWindow(m.item.url + "/mini")
 	case id == 100:
@@ -167,13 +167,7 @@ func (m *dbusMenu) Event(id int32, eventId string, data dbus.Variant, timestamp 
 	case id == 101:
 		go m.item.srv.RunLocalDiscovery()
 	case id >= 10 && id < 50:
-		ov := m.item.srv.Overview()
-		idx := int(id - 10)
-		if idx >= 0 && idx < len(ov.Subscriptions) && ov.Subscriptions[idx].ManageURL != "" {
-			openURL(ov.Subscriptions[idx].ManageURL)
-		} else {
-			openURL(m.item.url)
-		}
+		openURL(m.item.url)
 	}
 	return nil
 }
