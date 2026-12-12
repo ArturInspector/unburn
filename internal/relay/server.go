@@ -1,7 +1,7 @@
 package relay
 
 import (
-	_ "embed"
+	"embed"
 	"encoding/json"
 	"net/http"
 	"sort"
@@ -14,6 +14,9 @@ import (
 
 //go:embed market.html
 var marketHTML []byte
+
+//go:embed logos/*
+var logosFS embed.FS
 
 type clientConn struct {
 	addr    string

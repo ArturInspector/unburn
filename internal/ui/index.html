@@ -1100,12 +1100,21 @@
 
     function providerMark(sub) {
       const p = (sub.provider || '').toLowerCase();
-      if (p === 'claude') return `<div class="mono-mark claude">CL</div>`;
-      if (p === 'antigravity') return `<div class="mono-mark antigravity">AG</div>`;
-      if (p === 'higgsfield') return `<div class="mono-mark higgsfield">HF</div>`;
-      if (p === 'openai') return `<div class="mono-mark">CX</div>`;
-      if (p === 'runway') return `<div class="mono-mark">RW</div>`;
-      if (p === 'cursor') return `<div class="mono-mark">CR</div>`;
+      const logos = {
+        claude: '/logos/claude.svg',
+        antigravity: '/logos/antigravity.png',
+        higgsfield: '/logos/higgsfield.png',
+        openai: '/logos/openai.svg',
+        runway: '/logos/runway.svg',
+        kling: '/logos/kling.svg',
+        suno: '/logos/suno.svg',
+        midjourney: '/logos/midjourney.svg',
+        gemini: '/logos/gemini.svg'
+      };
+      if (logos[p]) {
+        const pad = p === 'higgsfield' ? '0' : '4px';
+        return `<div class="mono-mark ${p}" style="padding:${pad};overflow:hidden"><img src="${logos[p]}" alt="" style="width:100%;height:100%;object-fit:contain;display:block" /></div>`;
+      }
       return `<div class="mono-mark">${(sub.name || '?').trim().slice(0, 2).toUpperCase()}</div>`;
     }
 

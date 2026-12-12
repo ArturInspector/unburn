@@ -9,20 +9,20 @@
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #08090C;
-      --surface: #0F1117;
-      --elevated: #161922;
-      --line: #1E2230;
-      --line-strong: #2D3346;
-      --text: #F3F4F6;
+      --bg: #07080B;
+      --surface: #0E1015;
+      --elevated: #151821;
+      --line: #1E222E;
+      --line-strong: #2C3142;
+      --text: #F4F5F7;
       --muted: #939BB0;
-      --dim: #687086;
+      --dim: #666E82;
       --buy: #22C55E;
-      --buy-bg: rgba(34, 197, 94, 0.12);
-      --buy-bd: rgba(34, 197, 94, 0.35);
+      --buy-bg: rgba(34, 197, 94, 0.14);
+      --buy-bd: rgba(34, 197, 94, 0.42);
       --sell: #FF6A00;
-      --sell-bg: rgba(255, 106, 0, 0.13);
-      --sell-bd: rgba(255, 106, 0, 0.38);
+      --sell-bg: rgba(255, 106, 0, 0.15);
+      --sell-bd: rgba(255, 106, 0, 0.44);
       --crit: #EF4444;
       --font-display: "Bricolage Grotesque", -apple-system, BlinkMacSystemFont, sans-serif;
       --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -41,7 +41,7 @@
       position: sticky;
       top: 0;
       z-index: 40;
-      background: rgba(8, 9, 12, 0.94);
+      background: rgba(7, 8, 11, 0.94);
       backdrop-filter: blur(8px);
       border-bottom: 1px solid var(--line);
     }
@@ -64,25 +64,10 @@
       text-decoration: none;
       color: var(--text);
     }
-    .live-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-family: var(--font-mono);
-      font-size: 10px;
-      font-weight: 600;
-      color: var(--buy);
-      border: 1px solid var(--buy-bd);
-      background: var(--buy-bg);
-      padding: 3px 7px;
-      white-space: nowrap;
-    }
-    .live-dot { width: 6px; height: 6px; background: var(--buy); }
 
     .search-box {
       flex: 1;
-      max-width: 420px;
-      position: relative;
+      max-width: 440px;
     }
     .search-box input {
       width: 100%;
@@ -99,7 +84,7 @@
     .top-stats {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 16px;
       margin-left: auto;
       font-family: var(--font-mono);
       font-size: 11px;
@@ -170,7 +155,7 @@
     .cards-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 12px;
+      gap: 13px;
       margin-bottom: 22px;
     }
     @media (max-width: 1140px) {
@@ -182,60 +167,164 @@
     }
 
     .m-card {
+      position: relative;
+      overflow: hidden;
       background: var(--surface);
-      border: 1px solid var(--line);
-      padding: 14px;
+      border: 1px solid var(--brand-bd, var(--line-strong));
+      padding: 16px;
+      min-height: 206px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 14px;
       cursor: pointer;
-      transition: border-color 0.15s ease, background 0.15s ease;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+      background-image:
+        radial-gradient(120% 95% at 100% 0%, var(--brand-glow, rgba(255,255,255,0.06)) 0%, rgba(14,16,21,0) 68%),
+        linear-gradient(160deg, var(--brand-tint, rgba(255,255,255,0.03)) 0%, #0C0E13 72%);
     }
-    .m-card:hover { border-color: var(--line-strong); background: #131620; }
-    .m-card.selected { border-color: var(--sell); box-shadow: inset 0 2px 0 var(--sell); }
+    .m-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: var(--brand, var(--sell));
+      opacity: 0.92;
+    }
+    .m-card:hover {
+      transform: translateY(-1px);
+      border-color: var(--brand, var(--sell));
+    }
+    .m-card.selected {
+      border-color: var(--brand, var(--sell));
+      box-shadow: 0 0 0 1px var(--brand, var(--sell));
+    }
 
-    .mc-top { display: flex; align-items: flex-start; gap: 10px; }
-    .mc-badge {
-      width: 34px;
-      height: 34px;
-      border: 1px solid var(--line-strong);
-      background: var(--elevated);
+    .m-card.brand-higgsfield {
+      --brand: #D4FF00;
+      --brand-bd: rgba(212, 255, 0, 0.34);
+      --brand-glow: rgba(212, 255, 0, 0.24);
+      --brand-tint: rgba(212, 255, 0, 0.10);
+    }
+    .m-card.brand-claude {
+      --brand: #D97757;
+      --brand-bd: rgba(217, 119, 87, 0.40);
+      --brand-glow: rgba(217, 119, 87, 0.28);
+      --brand-tint: rgba(217, 119, 87, 0.13);
+    }
+    .m-card.brand-runway {
+      --brand: #60A5FA;
+      --brand-bd: rgba(96, 165, 250, 0.34);
+      --brand-glow: rgba(96, 165, 250, 0.22);
+      --brand-tint: rgba(96, 165, 250, 0.09);
+    }
+    .m-card.brand-openai {
+      --brand: #10A37F;
+      --brand-bd: rgba(16, 163, 127, 0.38);
+      --brand-glow: rgba(16, 163, 127, 0.26);
+      --brand-tint: rgba(16, 163, 127, 0.11);
+    }
+    .m-card.brand-kling {
+      --brand: #00E5A0;
+      --brand-bd: rgba(0, 229, 160, 0.34);
+      --brand-glow: rgba(0, 229, 160, 0.22);
+      --brand-tint: rgba(0, 229, 160, 0.09);
+    }
+    .m-card.brand-suno {
+      --brand: #FF5E3A;
+      --brand-bd: rgba(255, 94, 58, 0.36);
+      --brand-glow: rgba(255, 94, 58, 0.24);
+      --brand-tint: rgba(255, 94, 58, 0.11);
+    }
+
+    .mc-watermark {
+      position: absolute;
+      right: -12px;
+      top: -10px;
+      width: 112px;
+      height: 112px;
+      opacity: 0.11;
+      pointer-events: none;
+      object-fit: contain;
+      filter: saturate(1.1);
+    }
+
+    .mc-top {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+    .logo-box {
+      width: 40px;
+      height: 40px;
+      background: rgba(8, 9, 12, 0.78);
+      border: 1px solid var(--brand-bd, var(--line-strong));
       display: flex;
       align-items: center;
       justify-content: center;
-      font-family: var(--font-mono);
-      font-size: 12px;
-      font-weight: 700;
       flex-shrink: 0;
+      overflow: hidden;
+      padding: 6px;
     }
-    .mc-badge.higgsfield { border-color: rgba(239, 68, 68, 0.5); color: #FCA5A5; }
-    .mc-badge.claude { border-color: var(--sell-bd); color: var(--sell); }
-    .mc-badge.openai { border-color: var(--buy-bd); color: var(--buy); }
+    .logo-box.full { padding: 0; border-color: rgba(212, 255, 0, 0.65); }
+    .logo-box img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .logo-box.full img { object-fit: cover; }
+
     .mc-title-wrap { flex: 1; min-width: 0; }
-    .mc-title { font-size: 14px; font-weight: 700; line-height: 1.25; }
-    .mc-sub { font-size: 11.5px; color: var(--muted); margin-top: 3px; line-height: 1.3; }
+    .mc-brand-name {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+      color: var(--text);
+    }
+    .mc-pair {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--brand, var(--muted));
+      margin-top: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      opacity: 0.92;
+    }
 
     .mc-rate {
+      position: relative;
+      z-index: 1;
       margin-top: auto;
       display: flex;
       align-items: baseline;
       justify-content: space-between;
-      border-top: 1px solid var(--line);
-      border-bottom: 1px solid var(--line);
-      padding: 8px 0;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
       font-family: var(--font-mono);
     }
-    .mc-cents { font-size: 21px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+    .mc-cents {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
     .mc-off {
       font-size: 10.5px;
-      font-weight: 600;
-      color: var(--buy);
-      border: 1px solid var(--buy-bd);
-      background: var(--buy-bg);
-      padding: 2px 6px;
+      font-weight: 700;
+      color: #07080B;
+      background: var(--brand, var(--buy));
+      padding: 2px 7px;
+      letter-spacing: 0.04em;
     }
 
-    .mc-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .mc-actions {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
     .pm-btn {
       border: 1px solid var(--line-strong);
       padding: 9px 8px;
@@ -247,20 +336,20 @@
       cursor: pointer;
       text-align: center;
       white-space: nowrap;
+      backdrop-filter: blur(4px);
     }
-    .pm-btn.buy { background: var(--buy-bg); border-color: var(--buy-bd); color: var(--buy); }
+    .pm-btn.buy { background: rgba(34, 197, 94, 0.16); border-color: var(--buy-bd); color: #4ADE80; }
     .pm-btn.buy:hover { background: var(--buy); color: #050505; }
-    .pm-btn.sell { background: var(--sell-bg); border-color: var(--sell-bd); color: var(--sell); }
+    .pm-btn.sell { background: rgba(255, 106, 0, 0.16); border-color: var(--sell-bd); color: #FF8C3B; }
     .pm-btn.sell:hover { background: var(--sell); color: #050505; }
 
-    .mc-foot {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
+    .mc-vol {
+      position: relative;
+      z-index: 1;
       font-family: var(--font-mono);
       font-size: 10px;
-      color: var(--dim);
-      text-transform: uppercase;
+      color: var(--muted);
+      letter-spacing: 0.05em;
     }
 
     .book-panel {
@@ -295,10 +384,10 @@
 
     .ob-head, .ob-row {
       display: grid;
-      grid-template-columns: 92px minmax(190px, 1fr) 78px 82px 84px 136px;
+      grid-template-columns: 124px minmax(180px, 1fr) 74px 82px 84px 128px;
       gap: 10px;
       align-items: center;
-      padding: 10px 14px;
+      padding: 11px 14px;
       border-bottom: 1px solid var(--line);
     }
     .ob-head {
@@ -313,6 +402,14 @@
     .ob-head span:last-child { text-align: right; }
     .ob-row:last-child { border-bottom: none; }
     .ob-row:hover { background: #131620; }
+
+    .ob-prov { display: flex; align-items: center; gap: 8px; }
+    .ob-logo {
+      width: 22px;
+      height: 22px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
 
     .tag {
       display: inline-block;
@@ -353,8 +450,8 @@
       border-bottom: 1px solid var(--line);
       display: flex;
       align-items: center;
-      gap: 10px;
-      background: #0C0E14;
+      gap: 11px;
+      background: #0B0D13;
     }
     .slip-tabs {
       display: grid;
@@ -499,14 +596,11 @@
         </svg>
         <span>UNBURN MARKET</span>
       </a>
-      <span class="live-pill"><span class="live-dot"></span>LIVE BOOK</span>
       <div class="search-box">
         <input id="searchInput" placeholder="Search Higgsfield, Claude, Runway, OpenAI..." oninput="renderAll()" />
       </div>
       <div class="top-stats">
         <span>24H VOL <b id="statVol">$0</b></span>
-        <span>OPEN <b id="statOpen">0</b></span>
-        <span>NODES <b id="statNodes">0</b></span>
       </div>
       <a class="daemon-pill" id="daemonPill" href="http://127.0.0.1:4242/" target="_blank" rel="noreferrer">LOCAL DAEMON ↗</a>
     </div>
@@ -515,10 +609,10 @@
   <nav class="cat-bar">
     <div class="cat-inner">
       <button class="cat-btn active" data-cat="ALL" onclick="setCategory('ALL')">All Markets</button>
-      <button class="cat-btn" data-cat="VIDEO" onclick="setCategory('VIDEO')">Video (Higgsfield / Runway / Kling)</button>
-      <button class="cat-btn" data-cat="CODE" onclick="setCategory('CODE')">Code (Claude)</button>
-      <button class="cat-btn" data-cat="API" onclick="setCategory('API')">API (OpenAI / Codex)</button>
-      <button class="cat-btn" data-cat="AUDIO" onclick="setCategory('AUDIO')">Audio (Suno)</button>
+      <button class="cat-btn" data-cat="VIDEO" onclick="setCategory('VIDEO')">Video</button>
+      <button class="cat-btn" data-cat="CODE" onclick="setCategory('CODE')">Code</button>
+      <button class="cat-btn" data-cat="API" onclick="setCategory('API')">API</button>
+      <button class="cat-btn" data-cat="AUDIO" onclick="setCategory('AUDIO')">Audio</button>
     </div>
   </nav>
 
@@ -529,10 +623,10 @@
       <section class="book-panel">
         <div class="book-tabs">
           <div class="bt-left">
-            <button class="bt-btn active" id="tabBook" onclick="setBookTab('orders')">Live Orderbook</button>
-            <button class="bt-btn" id="tabTrades" onclick="setBookTab('trades')">Recent Trades</button>
+            <button class="bt-btn active" id="tabBook" onclick="setBookTab('orders')">Orderbook</button>
+            <button class="bt-btn" id="tabTrades" onclick="setBookTab('trades')">Trades</button>
           </div>
-          <span class="bt-filter" id="bookScope">ALL MARKETS</span>
+          <span class="bt-filter" id="bookScope"></span>
         </div>
         <div id="bookContent"></div>
       </section>
@@ -540,10 +634,10 @@
 
     <aside class="slip">
       <div class="slip-head">
-        <div class="mc-badge" id="slipBadge">HF</div>
+        <div class="logo-box" id="slipLogoBox"><img id="slipLogoImg" src="/logos/higgsfield.png" alt="" /></div>
         <div style="min-width:0">
-          <div class="mc-title" id="slipTitle">Higgsfield Video <-> OpenAI / Claude</div>
-          <div class="mono" style="font-size:10.5px;color:var(--muted)" id="slipSub">JOB ESCROW | 78¢ PER $1</div>
+          <div class="mc-brand-name" style="font-size:16px" id="slipTitle">Higgsfield</div>
+          <div class="mono" style="font-size:10.5px;color:var(--muted);margin-top:2px" id="slipSub">-> OpenAI / Claude</div>
         </div>
       </div>
 
@@ -558,7 +652,7 @@
         <div class="field">
           <label>
             <span>Amount ($ USD)</span>
-            <span id="slipTraderLbl" style="color:var(--dim)">WEB SESSION</span>
+            <span id="slipTraderLbl" style="color:var(--dim)">WEB</span>
           </label>
           <input class="amount-input" id="slipAmount" type="number" step="0.10" min="0.10" value="1.20" oninput="updateBreakdown()" />
           <div class="chips">
@@ -571,7 +665,7 @@
 
         <div class="field">
           <label>
-            <span>Limit Clearing Rate</span>
+            <span>Clearing Rate</span>
             <span id="slipRateVal" style="color:var(--buy)">78¢ (22% OFF)</span>
           </label>
           <input class="slider" id="slipPrice" type="range" min="55" max="98" value="78" oninput="updateBreakdown()" />
@@ -579,21 +673,20 @@
 
         <div class="field" id="promptFieldWrap">
           <label>
-            <span id="promptFieldLbl">Creative Job Prompt (Optional)</span>
-            <span id="promptFieldTag" style="color:var(--dim)">ESCROW</span>
+            <span id="promptFieldLbl">Prompt (Optional)</span>
           </label>
-          <input id="slipTitleIn" placeholder="Short title (e.g. 5s neon product reveal)" style="margin-bottom:6px;font-size:11.5px" />
-          <textarea id="slipPromptIn" rows="2" placeholder="Describe prompt & specs (e.g. 5s 16:9 1080p)..." style="font-size:11.5px;resize:vertical"></textarea>
+          <input id="slipTitleIn" placeholder="Short title" style="margin-bottom:6px;font-size:11.5px" />
+          <textarea id="slipPromptIn" rows="2" placeholder="Prompt or specs..." style="font-size:11.5px;resize:vertical"></textarea>
         </div>
 
         <div class="breakdown">
           <div class="bk-row"><span id="bkPayLbl">You Pay</span><b id="bkPay">$1.20</b></div>
-          <div class="bk-row"><span id="bkGetLbl">Credit Value Received</span><b class="ok" id="bkGet">$1.54</b></div>
-          <div class="bk-row"><span>Effective Savings</span><b class="ok" id="bkSave">+$0.34 (22%)</b></div>
-          <div class="bk-row"><span>Bilateral Netting Fee</span><b>0.0%</b></div>
+          <div class="bk-row"><span id="bkGetLbl">Credit Value</span><b class="ok" id="bkGet">$1.54</b></div>
+          <div class="bk-row"><span>Savings</span><b class="ok" id="bkSave">+$0.34 (22%)</b></div>
+          <div class="bk-row"><span>Fee</span><b>0.0%</b></div>
         </div>
 
-        <button class="cta buy" id="slipSubmitBtn" onclick="submitOrder()">Place Buy Order</button>
+        <button class="cta buy" id="slipSubmitBtn" onclick="submitOrder()">Buy Higgsfield</button>
       </div>
     </aside>
   </main>
@@ -604,6 +697,17 @@
     const $ = id => document.getElementById(id);
     const fmtUSD = n => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const fmtVol = n => n >= 1000 ? '$' + (n / 1000).toFixed(1) + 'K' : '$' + Math.round(n);
+
+    const BRANDS = {
+      higgsfield: { name: 'Higgsfield', pair: '-> OpenAI / Claude', logo: '/logos/higgsfield.png', full: true },
+      claude:     { name: 'Claude Max', pair: '-> Higgsfield / GPT', logo: '/logos/claude.svg', full: false },
+      runway:     { name: 'Runway Gen-4', pair: '-> Claude / GPT-5', logo: '/logos/runway.svg', full: false },
+      openai:     { name: 'OpenAI / Codex', pair: '-> Claude / Video', logo: '/logos/openai.svg', full: false },
+      kling:      { name: 'Kling 2.0', pair: '-> OpenAI / Claude', logo: '/logos/kling.svg', full: false },
+      suno:       { name: 'Suno', pair: '-> GPT-5 / Claude', logo: '/logos/suno.svg', full: false },
+      midjourney: { name: 'Midjourney', pair: '-> OpenAI / Claude', logo: '/logos/midjourney.svg', full: false },
+      gemini:     { name: 'Gemini', pair: '-> Claude / Video', logo: '/logos/gemini.svg', full: false }
+    };
 
     let snap = { markets: [], orders: [], trades: [], online_nodes: 0, total_vol: 0, open_orders: 0 };
     let activeCat = 'ALL';
@@ -620,6 +724,11 @@
 
     function esc(s) {
       return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function brandMeta(provider) {
+      const k = (provider || '').toLowerCase();
+      return BRANDS[k] || { name: provider, pair: '-> Credits', logo: '/logos/openai.svg', full: false };
     }
 
     function showToast(msg) {
@@ -678,8 +787,8 @@
       const creditVal = amt / (cents / 100);
       const save = creditVal - amt;
       $('slipRateVal').textContent = `${cents}¢ (${disc}% OFF)`;
-      $('bkPayLbl').textContent = slipSide === 'buy' ? 'You Pay' : 'You Receive (Liquid)';
-      $('bkGetLbl').textContent = slipSide === 'buy' ? 'Credit Value Received' : 'Unused Quota Listed';
+      $('bkPayLbl').textContent = slipSide === 'buy' ? 'You Pay' : 'You Receive';
+      $('bkGetLbl').textContent = slipSide === 'buy' ? 'Credit Value' : 'Quota Listed';
       $('bkPay').textContent = fmtUSD(amt);
       $('bkGet').textContent = fmtUSD(creditVal);
       $('bkSave').textContent = `+${fmtUSD(save)} (${disc}%)`;
@@ -688,25 +797,20 @@
     function renderSlip() {
       const m = getSelectedMarket();
       if (!m) return;
-      $('slipBadge').textContent = m.badge;
-      $('slipBadge').className = 'mc-badge ' + m.provider;
-      $('slipTitle').textContent = m.title;
-      $('slipSub').textContent = `${m.settlement_type} | ${m.buy_price_cents}¢ BUY / ${m.sell_price_cents}¢ SELL`;
+      const b = brandMeta(m.provider);
+      $('slipLogoBox').className = 'logo-box' + (b.full ? ' full' : '');
+      $('slipLogoImg').src = b.logo;
+      $('slipLogoImg').alt = b.name;
+      $('slipTitle').textContent = b.name;
+      $('slipSub').textContent = `${b.pair} | ${m.buy_price_cents}¢`;
       $('slipBuyTab').className = 'slip-tab ' + (slipSide === 'buy' ? 'active buy' : '');
       $('slipSellTab').className = 'slip-tab ' + (slipSide === 'sell' ? 'active sell' : '');
       $('slipSubmitBtn').className = 'cta ' + slipSide;
-      $('slipSubmitBtn').textContent = slipSide === 'buy'
-        ? `Place ${m.provider.toUpperCase()} Buy Order`
-        : `List ${m.provider.toUpperCase()} Sell Order`;
+      $('slipSubmitBtn').textContent = slipSide === 'buy' ? `Buy ${b.name}` : `Sell ${b.name}`;
       const isCreativeBuy = m.settlement_type === 'JOB ESCROW' && slipSide === 'buy';
-      $('promptFieldLbl').textContent = isCreativeBuy ? 'Creative Job Prompt (Optional)' : 'Order Note (Optional)';
-      if ($('promptFieldTag')) $('promptFieldTag').textContent = m.settlement_type;
-      $('slipTitleIn').placeholder = isCreativeBuy
-        ? 'Short title (e.g. 5s neon product reveal)'
-        : `Short label (e.g. Unused ${m.provider.toUpperCase()} quota)`;
-      $('slipPromptIn').placeholder = isCreativeBuy
-        ? 'Describe prompt & specs (e.g. 5s 16:9 1080p)...'
-        : 'Optional routing note (e.g. instant /v1 clearing, daily cap)...';
+      $('promptFieldLbl').textContent = isCreativeBuy ? 'Prompt (Optional)' : 'Note (Optional)';
+      $('slipTitleIn').placeholder = isCreativeBuy ? 'Title (e.g. 5s product shot)' : `Label (e.g. Unused ${b.name})`;
+      $('slipPromptIn').placeholder = isCreativeBuy ? 'Prompt & specs...' : 'Optional details...';
       $('slipTraderLbl').textContent = daemonState?.swap?.address ? daemonState.swap.address.slice(0, 10) : traderId.toUpperCase();
       updateBreakdown();
     }
@@ -715,77 +819,83 @@
       const q = ($('searchInput').value || '').trim().toLowerCase();
       const filtered = (snap.markets || []).filter(m => {
         if (activeCat !== 'ALL' && m.category !== activeCat) return false;
-        if (q && !(m.title + ' ' + m.subtitle + ' ' + m.provider + ' ' + m.category).toLowerCase().includes(q)) return false;
+        const b = brandMeta(m.provider);
+        if (q && !(b.name + ' ' + b.pair + ' ' + m.provider + ' ' + m.category).toLowerCase().includes(q)) return false;
         return true;
       });
-      $('cardsGrid').innerHTML = filtered.map(m => `
-        <article class="m-card ${m.id === selectedMarketId ? 'selected' : ''}" onclick="selectMarket('${m.id}')">
-          <div class="mc-top">
-            <div class="mc-badge ${m.provider}">${esc(m.badge)}</div>
-            <div class="mc-title-wrap">
-              <div class="mc-title">${esc(m.title)}</div>
-              <div class="mc-sub">${esc(m.subtitle)}</div>
+      $('cardsGrid').innerHTML = filtered.map(m => {
+        const b = brandMeta(m.provider);
+        return `
+          <article class="m-card brand-${esc(m.provider)} ${m.id === selectedMarketId ? 'selected' : ''}" onclick="selectMarket('${m.id}')">
+            <img class="mc-watermark" src="${b.logo}" alt="" />
+            <div class="mc-top">
+              <div class="logo-box ${b.full ? 'full' : ''}"><img src="${b.logo}" alt="${esc(b.name)}" /></div>
+              <div class="mc-title-wrap">
+                <div class="mc-brand-name">${esc(b.name)}</div>
+                <div class="mc-pair">${esc(b.pair)}</div>
+              </div>
             </div>
-          </div>
-          <div class="mc-rate">
-            <span class="mc-cents">${m.buy_price_cents}¢ <span style="font-size:11px;color:var(--muted);font-weight:500">/ $1 CREDIT</span></span>
-            <span class="mc-off">${m.discount_pct}% OFF</span>
-          </div>
-          <div class="mc-actions">
-            <button class="pm-btn buy" onclick="event.stopPropagation();selectMarket('${m.id}','buy')">Buy ${m.buy_price_cents}¢</button>
-            <button class="pm-btn sell" onclick="event.stopPropagation();selectMarket('${m.id}','sell')">Sell ${m.sell_price_cents}¢</button>
-          </div>
-          <div class="mc-foot">
-            <span>${fmtVol(m.volume_24h_usd)} VOL</span>
-            <span>${m.open_orders} OPEN</span>
-            <span>${esc(m.settlement_type)}</span>
-          </div>
-        </article>
-      `).join('');
+            <div class="mc-rate">
+              <span class="mc-cents">${m.buy_price_cents}¢</span>
+              <span class="mc-off">${m.discount_pct}% OFF</span>
+            </div>
+            <div class="mc-actions">
+              <button class="pm-btn buy" onclick="event.stopPropagation();selectMarket('${m.id}','buy')">Buy ${m.buy_price_cents}¢</button>
+              <button class="pm-btn sell" onclick="event.stopPropagation();selectMarket('${m.id}','sell')">Sell ${m.sell_price_cents}¢</button>
+            </div>
+            <div class="mc-vol">${fmtVol(m.volume_24h_usd)} VOL</div>
+          </article>
+        `;
+      }).join('');
     }
 
     function renderBook() {
       const el = $('bookContent');
       if (bookTab === 'trades') {
         const trades = snap.trades || [];
+        $('bookScope').textContent = '';
         if (!trades.length) {
           el.innerHTML = `<div style="padding:18px 14px;color:var(--muted)" class="mono">No settled trades yet.</div>`;
           return;
         }
         el.innerHTML = `
           <div class="ob-head"><span>Market</span><span>Counterparties</span><span>Rate</span><span>Paid</span><span>Value</span><span>Side</span></div>
-          ${trades.map(t => `
-            <div class="ob-row">
-              <div><span class="tag">${esc(t.provider)}</span></div>
-              <div class="mono" style="font-size:11px;color:var(--muted)">${esc(t.maker)} -> ${esc(t.taker || 'settled')}</div>
-              <div class="mono">${t.price_cents}¢</div>
-              <div class="mono">${fmtUSD(t.amount_usd)}</div>
-              <div class="mono" style="color:var(--buy)">${fmtUSD(t.credit_value_usd)}</div>
-              <div style="text-align:right"><span class="tag ${t.side}">${esc(t.side)} FILLED</span></div>
-            </div>
-          `).join('')}
+          ${trades.map(t => {
+            const b = brandMeta(t.provider);
+            return `
+              <div class="ob-row">
+                <div class="ob-prov"><img class="ob-logo" src="${b.logo}" alt="" /><span class="mono" style="font-size:11px;font-weight:600">${esc(b.name)}</span></div>
+                <div class="mono" style="font-size:11px;color:var(--muted)">${esc(t.maker)} -> ${esc(t.taker || 'settled')}</div>
+                <div class="mono">${t.price_cents}¢</div>
+                <div class="mono">${fmtUSD(t.amount_usd)}</div>
+                <div class="mono" style="color:var(--buy)">${fmtUSD(t.credit_value_usd)}</div>
+                <div style="text-align:right"><span class="tag ${t.side}">${esc(t.side)}</span></div>
+              </div>
+            `;
+          }).join('')}
         `;
         return;
       }
 
       const orders = (snap.orders || []).filter(o => o.status !== 'cancelled');
-      $('bookScope').textContent = `${orders.length} ORDERS LIVE`;
+      $('bookScope').textContent = '';
       if (!orders.length) {
-        el.innerHTML = `<div style="padding:18px 14px;color:var(--muted)" class="mono">No open orders yet. Place one from the Trade Slip.</div>`;
+        el.innerHTML = `<div style="padding:18px 14px;color:var(--muted)" class="mono">No orders yet.</div>`;
         return;
       }
       el.innerHTML = `
-        <div class="ob-head"><span>Market</span><span>Order / Creative Intent</span><span>Rate</span><span>Size</span><span>Status</span><span>Action</span></div>
+        <div class="ob-head"><span>Market</span><span>Order</span><span>Rate</span><span>Size</span><span>Status</span><span>Action</span></div>
         ${orders.map(o => {
+          const b = brandMeta(o.provider);
           const isMine = o.maker === currentTrader();
           let act = `<span class="mono" style="font-size:10px;color:var(--dim)">${esc(o.status)}</span>`;
           if (o.status === 'open') {
             if (isMine) {
               act = `<button class="btn-sm danger" onclick="orderAction('${o.id}','cancel')">Cancel</button>`;
             } else if (o.side === 'sell') {
-              act = `<button class="btn-sm buy" onclick="orderAction('${o.id}','fill')">Buy Instant</button>`;
+              act = `<button class="btn-sm buy" onclick="orderAction('${o.id}','fill')">Buy Now</button>`;
             } else {
-              act = `<button class="btn-sm sell" onclick="orderAction('${o.id}','claim')">Claim Job</button>`;
+              act = `<button class="btn-sm sell" onclick="orderAction('${o.id}','claim')">Claim</button>`;
             }
           } else if (o.status === 'claimed') {
             act = `<button class="btn-sm sell" onclick="deliverPrompt('${o.id}')">Submit URL</button>`;
@@ -796,9 +906,12 @@
           }
           return `
             <div class="ob-row">
-              <div>
-                <span class="tag ${o.side}">${esc(o.side)}</span>
-                <div class="mono" style="font-size:10px;color:var(--muted);margin-top:3px">${esc(o.provider.toUpperCase())}</div>
+              <div class="ob-prov">
+                <img class="ob-logo" src="${b.logo}" alt="" />
+                <div>
+                  <span class="tag ${o.side}">${esc(o.side)}</span>
+                  <div class="mono" style="font-size:10px;color:var(--muted);margin-top:2px">${esc(b.name)}</div>
+                </div>
               </div>
               <div style="min-width:0">
                 <div class="ob-title">${esc(o.title)}</div>
@@ -820,8 +933,6 @@
 
     function renderAll() {
       $('statVol').textContent = fmtVol(snap.total_vol || 0);
-      $('statOpen').textContent = snap.open_orders || 0;
-      $('statNodes').textContent = snap.online_nodes || 0;
       renderCards();
       renderSlip();
       renderBook();
@@ -851,7 +962,7 @@
       }
       $('slipTitleIn').value = '';
       $('slipPromptIn').value = '';
-      showToast(`Order ${data.id} live on ${m.provider.toUpperCase()} (${data.price_cents}¢)`);
+      showToast(`Order ${data.id} placed (${data.price_cents}¢)`);
       await loadMarkets();
     }
 
@@ -882,7 +993,7 @@
       $('slipAmount').value = est.toFixed(2);
       $('slipTitleIn').value = `${freePct}% unused ${provider.toUpperCase()} quota`;
       updateBreakdown();
-      showToast(`Loaded ${freePct}% unused ${provider.toUpperCase()} quota into Trade Slip`);
+      showToast(`Loaded ${freePct}% unused ${provider.toUpperCase()} quota`);
     }
 
     async function probeLocalDaemon() {
@@ -899,7 +1010,7 @@
           const freePct = Math.max(0, 100 - Math.round(spare.utilization_pct || 0));
           const pill = $('daemonPill');
           pill.classList.add('linked');
-          pill.textContent = `DAEMON LINKED | ${freePct}% ${spare.provider.toUpperCase()} FREE`;
+          pill.textContent = `${freePct}% ${spare.provider.toUpperCase()} FREE`;
           const box = $('daemonAutofill');
           box.style.display = 'flex';
           box.className = 'daemon-autofill';

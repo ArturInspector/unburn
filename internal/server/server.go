@@ -156,6 +156,7 @@ func (s *Server) Overview() OverviewPayload {
 
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	mux.Handle("/logos/", http.FileServer(http.FS(ui.LogosFS)))
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/mini" {

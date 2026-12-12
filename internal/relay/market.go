@@ -651,6 +651,7 @@ func (s *Server) HandleOrderAction(id, action string, in OrderActionInput) (Mark
 }
 
 func (s *Server) registerMarketRoutes(mux *http.ServeMux) {
+	mux.Handle("/logos/", http.FileServer(http.FS(logosFS)))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
 			http.NotFound(w, r)
