@@ -23,6 +23,7 @@
       --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scrollbar-gutter: stable; }
     body {
       background: var(--bg);
       color: var(--text);
@@ -101,6 +102,7 @@
       gap: 24px;
       align-items: start;
     }
+    .shell > div { min-width: 0; }
 
     .cards-grid {
       display: grid;
@@ -108,8 +110,9 @@
       gap: 14px;
       margin-bottom: 26px;
     }
-    @media (max-width: 1100px) {
+    @media (max-width: 1120px) {
       .cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .shell { grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; }
     }
     @media (max-width: 820px) {
       .shell { grid-template-columns: 1fr; }
@@ -258,6 +261,9 @@
     .pm-btn:hover { opacity: 0.88; }
 
     .book-panel {
+      width: 100%;
+      min-width: 0;
+      overflow: hidden;
       border: 1px solid var(--line);
       background: var(--surface);
     }
@@ -285,20 +291,23 @@
 
     .ob-row {
       display: grid;
-      grid-template-columns: 132px minmax(140px, 1fr) 64px 78px 96px;
-      gap: 12px;
+      grid-template-columns: 114px minmax(0, 1fr) 44px 66px 76px;
+      gap: 10px;
       align-items: center;
-      padding: 12px 16px;
+      padding: 11px 14px;
       border-bottom: 1px solid var(--line);
     }
     .ob-row:last-child { border-bottom: none; }
     .ob-row:hover { background: #13151B; }
 
-    .ob-prov { display: flex; align-items: center; gap: 9px; }
+    .ob-prov { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .ob-prov > div { min-width: 0; overflow: hidden; }
+    .ob-prov .mono { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .ob-logo { width: 20px; height: 20px; object-fit: contain; flex-shrink: 0; }
     .ob-title {
-      font-size: 13.5px;
+      font-size: 13px;
       font-weight: 700;
+      min-width: 0;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -695,7 +704,7 @@
           return `
             <div class="ob-row">
               <div class="ob-prov"><img class="ob-logo" src="${b.logo}" alt="" /><span class="mono" style="font-size:11.5px;font-weight:600">${esc(b.name)}</span></div>
-              <div class="mono" style="font-size:11px;color:var(--muted)">${esc(t.maker)}</div>
+              <div class="mono" style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(shortAddr(t.maker))}</div>
               <div class="mono">${t.price_cents}¢</div>
               <div class="mono" style="color:var(--buy)">${fmtUSD(t.amount_usd)}</div>
               <div style="text-align:right"><span class="side-tag ${t.side}">${esc(t.side)}</span></div>
@@ -710,9 +719,10 @@
         el.innerHTML = `<div style="padding:18px 16px;color:var(--muted)" class="mono">No orders</div>`;
         return;
       }
+      const me = currentTrader().toLowerCase();
       el.innerHTML = orders.map(o => {
         const b = brandMeta(o.provider);
-        const isMine = o.maker === currentTrader();
+        const isMine = (o.maker || '').toLowerCase() === me;
         let act = `<span class="mono" style="font-size:10.5px;color:var(--muted)">${esc(o.status)}</span>`;
         if (o.status === 'open') {
           if (isMine) act = `<button class="btn-sm danger" onclick="orderAction('${o.id}','cancel')">Cancel</button>`;
@@ -796,6 +806,7 @@
       if (daemonState?.swap?.address) {
         connectedWallet = daemonState.swap.address;
         renderWalletBtn();
+        renderBook();
         await loadAccount();
         showToast('Linked local UNBURN node');
         return;
@@ -805,6 +816,7 @@
         connectedWallet = manual.trim().toLowerCase();
         localStorage.setItem('unburn_eth_addr', connectedWallet);
         renderWalletBtn();
+        renderBook();
         await loadAccount();
         renderBook();
         showToast('Connected ' + shortAddr(connectedWallet));
@@ -911,6 +923,7 @@
           pill.textContent = `SELL ${freePct}% ${spareSub.provider.toUpperCase()}`;
         }
         renderWalletBtn();
+        renderBook();
         await loadAccount();
       } catch {}
     }

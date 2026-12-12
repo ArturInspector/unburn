@@ -405,19 +405,35 @@ func (s *Server) MarketsSnapshot() map[string]any {
 		return orders[i].UpdatedAtUnix > orders[j].UpdatedAtUnix
 	})
 
+	bestBuy := make(map[string]int)
+	bestSell := make(map[string]int)
 	for _, o := range orders {
 		if i, ok := idx[o.MarketID]; ok {
 			if o.Status == "open" || o.Status == "claimed" || o.Status == "delivered" {
 				markets[i].OpenOrders++
 				markets[i].LiquidityUSD = round2m(markets[i].LiquidityUSD + o.AmountUSD)
 				if o.Side == "buy" && o.PriceCents > 0 {
-					markets[i].BuyPriceCents = o.PriceCents
-					markets[i].DiscountPct = 100 - o.PriceCents
+					if cur, seenBuy := bestBuy[o.MarketID]; !seenBuy || o.PriceCents > cur {
+						bestBuy[o.MarketID] = o.PriceCents
+					}
 				}
 				if o.Side == "sell" && o.PriceCents > 0 {
-					markets[i].SellPriceCents = o.PriceCents
+					if cur, seenSell := bestSell[o.MarketID]; !seenSell || o.PriceCents < cur {
+						bestSell[o.MarketID] = o.PriceCents
+					}
 				}
 			}
+		}
+	}
+	for id, p := range bestBuy {
+		if i, ok := idx[id]; ok {
+			markets[i].BuyPriceCents = p
+			markets[i].DiscountPct = 100 - p
+		}
+	}
+	for id, p := range bestSell {
+		if i, ok := idx[id]; ok {
+			markets[i].SellPriceCents = p
 		}
 	}
 
@@ -575,6 +591,50 @@ func (s *Server) HandleOrderAction(id, action string, in OrderActionInput) (Mark
 	s.mu.Lock()
 	order, ok := s.orders[id]
 	if !ok {
+		if rec, hasJob := s.jobs[id]; hasJob {
+			var dj struct {
+				ID            string  `json:"id"`
+				Provider      string  `json:"provider"`
+				Title         string  `json:"title"`
+				Prompt        string  `json:"prompt"`
+				Params        string  `json:"params"`
+				PayoutUSD     float64 `json:"payout_usd"`
+				Status        string  `json:"status"`
+				Requester     string  `json:"requester"`
+				ProviderAddr  string  `json:"provider_addr"`
+				ArtifactURL   string  `json:"artifact_url"`
+				CreatedAtUnix int64   `json:"created_at_unix"`
+				UpdatedAtUnix int64   `json:"updated_at_unix"`
+			}
+			if json.Unmarshal(rec.Data, &dj) == nil && dj.ID != "" {
+				price := 80
+				if m, okM := findBaseMarket(dj.Provider); okM {
+					price = m.BuyPriceCents
+				}
+				order = MarketOrder{
+					ID:            dj.ID,
+					MarketID:      dj.Provider,
+					Provider:      dj.Provider,
+					Side:          "buy",
+					Title:         dj.Title,
+					Prompt:        dj.Prompt,
+					Params:        dj.Params,
+					AmountUSD:     dj.PayoutUSD,
+					CreditValue:   round2m(dj.PayoutUSD / (float64(price) / 100.0)),
+					PriceCents:    price,
+					Status:        dj.Status,
+					Maker:         dj.Requester,
+					Taker:         dj.ProviderAddr,
+					ArtifactURL:   dj.ArtifactURL,
+					CreatedAtUnix: dj.CreatedAtUnix,
+					UpdatedAtUnix: dj.UpdatedAtUnix,
+					Source:        "daemon",
+				}
+				ok = true
+			}
+		}
+	}
+	if !ok {
 		s.mu.Unlock()
 		return MarketOrder{}, errors.New("order not found")
 	}
@@ -646,10 +706,34 @@ func (s *Server) HandleOrderAction(id, action string, in OrderActionInput) (Mark
 
 	order.UpdatedAtUnix = now
 	s.orders[id] = order
+	jobUpdated := false
+	if rec, exists := s.jobs[id]; exists {
+		var m map[string]any
+		if json.Unmarshal(rec.Data, &m) == nil {
+			m["status"] = order.Status
+			m["provider_addr"] = order.Taker
+			m["artifact_url"] = order.ArtifactURL
+			m["updated_at_unix"] = now
+			nextVer := rec.Version + 1
+			m["version"] = nextVer
+			if b, err := json.Marshal(m); err == nil {
+				s.jobs[id] = JobRecord{
+					ID:            id,
+					Version:       nextVer,
+					UpdatedAtUnix: now,
+					Data:          b,
+				}
+				jobUpdated = true
+			}
+		}
+	}
 	s.saveMarketLocked()
 	s.mu.Unlock()
 
 	s.broadcastMarketSnapshot()
+	if jobUpdated {
+		s.broadcastJobBoard()
+	}
 	return order, nil
 }
 
