@@ -789,6 +789,7 @@ func (s *Server) AccountSummary(trader string) map[string]any {
 
 func (s *Server) registerMarketRoutes(mux *http.ServeMux) {
 	mux.Handle("/logos/", http.FileServer(http.FS(logosFS)))
+	s.registerSEORoutes(mux)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
 			http.NotFound(w, r)
