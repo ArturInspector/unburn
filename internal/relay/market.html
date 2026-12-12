@@ -3,26 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>UNBURN MARKET — AI Credit Exchange</title>
+  <title>UNBURN</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #07080B;
-      --surface: #0E1015;
-      --elevated: #151821;
-      --line: #1E222E;
-      --line-strong: #2C3142;
+      --bg: #060608;
+      --surface: #0E0F13;
+      --elevated: #161820;
+      --line: #1E2029;
+      --line-strong: #2C303E;
       --text: #F4F5F7;
-      --muted: #939BB0;
-      --dim: #666E82;
+      --muted: #8B92A6;
       --buy: #22C55E;
-      --buy-bg: rgba(34, 197, 94, 0.14);
-      --buy-bd: rgba(34, 197, 94, 0.42);
       --sell: #FF6A00;
-      --sell-bg: rgba(255, 106, 0, 0.15);
-      --sell-bd: rgba(255, 106, 0, 0.44);
       --crit: #EF4444;
       --font-display: "Bricolage Grotesque", -apple-system, BlinkMacSystemFont, sans-serif;
       --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -34,134 +29,89 @@
       font-family: var(--font-display);
       -webkit-font-smoothing: antialiased;
       font-size: 14px;
-      line-height: 1.35;
     }
 
     .topbar {
       position: sticky;
       top: 0;
       z-index: 40;
-      background: rgba(7, 8, 11, 0.94);
-      backdrop-filter: blur(8px);
+      background: rgba(6, 6, 8, 0.92);
+      backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--line);
     }
     .topbar-inner {
-      max-width: 1360px;
+      max-width: 1320px;
       margin: 0 auto;
-      padding: 11px 22px;
+      padding: 13px 24px;
       display: flex;
       align-items: center;
-      gap: 16px;
+      gap: 18px;
     }
     .brand {
       display: flex;
       align-items: center;
       gap: 9px;
-      font-size: 16px;
+      font-size: 17px;
       font-weight: 800;
       letter-spacing: -0.02em;
-      white-space: nowrap;
       text-decoration: none;
       color: var(--text);
+      white-space: nowrap;
     }
-
-    .search-box {
-      flex: 1;
-      max-width: 440px;
-    }
+    .search-box { flex: 1; max-width: 340px; }
     .search-box input {
       width: 100%;
       background: var(--surface);
-      border: 1px solid var(--line-strong);
+      border: 1px solid var(--line);
       color: var(--text);
       font-family: var(--font-mono);
       font-size: 12px;
       padding: 8px 12px;
       outline: none;
     }
-    .search-box input:focus { border-color: var(--sell); }
+    .search-box input:focus { border-color: var(--line-strong); }
 
-    .top-stats {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      margin-left: auto;
-      font-family: var(--font-mono);
-      font-size: 11px;
-      color: var(--muted);
-      white-space: nowrap;
-    }
-    .top-stats b { color: var(--text); font-weight: 600; }
-
+    .top-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
     .daemon-pill {
       display: inline-flex;
       align-items: center;
-      gap: 7px;
-      padding: 7px 11px;
+      padding: 7px 12px;
       border: 1px solid var(--line-strong);
       background: var(--surface);
       color: var(--text);
       font-family: var(--font-mono);
-      font-size: 10.5px;
+      font-size: 11px;
       font-weight: 600;
-      text-transform: uppercase;
       text-decoration: none;
       white-space: nowrap;
       cursor: pointer;
     }
-    .daemon-pill.linked { border-color: var(--buy-bd); background: var(--buy-bg); color: var(--buy); }
-
-    .cat-bar {
-      border-bottom: 1px solid var(--line);
-      background: #0A0B0F;
+    .daemon-pill.linked {
+      border-color: rgba(34, 197, 94, 0.45);
+      background: rgba(34, 197, 94, 0.12);
+      color: #4ADE80;
     }
-    .cat-inner {
-      max-width: 1360px;
-      margin: 0 auto;
-      padding: 0 22px;
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      overflow-x: auto;
-    }
-    .cat-btn {
-      background: transparent;
-      border: none;
-      border-bottom: 2px solid transparent;
-      color: var(--muted);
-      font-family: var(--font-mono);
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      padding: 11px 13px;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .cat-btn:hover { color: var(--text); }
-    .cat-btn:focus:not(:focus-visible) { outline: none; }
-    .cat-btn.active { color: var(--text); border-bottom-color: var(--sell); }
 
     .shell {
-      max-width: 1360px;
+      max-width: 1320px;
       margin: 0 auto;
-      padding: 20px 22px 48px;
+      padding: 24px 24px 56px;
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 356px;
-      gap: 20px;
+      grid-template-columns: minmax(0, 1fr) 332px;
+      gap: 24px;
       align-items: start;
     }
 
     .cards-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 13px;
-      margin-bottom: 22px;
+      gap: 14px;
+      margin-bottom: 26px;
     }
-    @media (max-width: 1140px) {
+    @media (max-width: 1100px) {
       .cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
-    @media (max-width: 860px) {
+    @media (max-width: 820px) {
       .shell { grid-template-columns: 1fr; }
       .cards-grid { grid-template-columns: 1fr; }
     }
@@ -169,153 +119,120 @@
     .m-card {
       position: relative;
       overflow: hidden;
-      background: var(--surface);
-      border: 1px solid var(--brand-bd, var(--line-strong));
-      padding: 16px;
-      min-height: 206px;
+      background: var(--card-bg);
+      color: var(--card-ink);
+      padding: 18px;
+      min-height: 192px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      justify-content: space-between;
       cursor: pointer;
-      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
-      background-image:
-        radial-gradient(120% 95% at 100% 0%, var(--brand-glow, rgba(255,255,255,0.06)) 0%, rgba(14,16,21,0) 68%),
-        linear-gradient(160deg, var(--brand-tint, rgba(255,255,255,0.03)) 0%, #0C0E13 72%);
+      border: 2px solid transparent;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
     }
-    .m-card::before {
-      content: "";
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: 3px;
-      background: var(--brand, var(--sell));
-      opacity: 0.92;
-    }
-    .m-card:hover {
-      transform: translateY(-1px);
-      border-color: var(--brand, var(--sell));
-    }
+    .m-card:hover { transform: translateY(-2px); }
     .m-card.selected {
-      border-color: var(--brand, var(--sell));
-      box-shadow: 0 0 0 1px var(--brand, var(--sell));
+      box-shadow: 0 0 0 2px #060608, 0 0 0 4px var(--card-bg);
     }
 
     .m-card.brand-higgsfield {
-      --brand: #D4FF00;
-      --brand-bd: rgba(212, 255, 0, 0.34);
-      --brand-glow: rgba(212, 255, 0, 0.24);
-      --brand-tint: rgba(212, 255, 0, 0.10);
+      --card-bg: #D4FF00;
+      --card-ink: #08090B;
+      --btn-buy-bg: #08090B;
+      --btn-buy-ink: #D4FF00;
+      --btn-sell-bg: rgba(8, 9, 11, 0.12);
+      --btn-sell-ink: #08090B;
+      --logo-filter: none;
     }
     .m-card.brand-claude {
-      --brand: #D97757;
-      --brand-bd: rgba(217, 119, 87, 0.40);
-      --brand-glow: rgba(217, 119, 87, 0.28);
-      --brand-tint: rgba(217, 119, 87, 0.13);
+      --card-bg: #D97757;
+      --card-ink: #FFFFFF;
+      --btn-buy-bg: #141210;
+      --btn-buy-ink: #FFFFFF;
+      --btn-sell-bg: rgba(255, 255, 255, 0.18);
+      --btn-sell-ink: #FFFFFF;
+      --logo-filter: brightness(0) invert(1);
     }
     .m-card.brand-runway {
-      --brand: #60A5FA;
-      --brand-bd: rgba(96, 165, 250, 0.34);
-      --brand-glow: rgba(96, 165, 250, 0.22);
-      --brand-tint: rgba(96, 165, 250, 0.09);
+      --card-bg: #F3F4F6;
+      --card-ink: #09090B;
+      --btn-buy-bg: #09090B;
+      --btn-buy-ink: #FFFFFF;
+      --btn-sell-bg: rgba(9, 9, 11, 0.10);
+      --btn-sell-ink: #09090B;
+      --logo-filter: brightness(0);
     }
     .m-card.brand-openai {
-      --brand: #10A37F;
-      --brand-bd: rgba(16, 163, 127, 0.38);
-      --brand-glow: rgba(16, 163, 127, 0.26);
-      --brand-tint: rgba(16, 163, 127, 0.11);
+      --card-bg: #10A37F;
+      --card-ink: #FFFFFF;
+      --btn-buy-bg: #071A15;
+      --btn-buy-ink: #FFFFFF;
+      --btn-sell-bg: rgba(255, 255, 255, 0.18);
+      --btn-sell-ink: #FFFFFF;
+      --logo-filter: brightness(0) invert(1);
     }
     .m-card.brand-kling {
-      --brand: #00E5A0;
-      --brand-bd: rgba(0, 229, 160, 0.34);
-      --brand-glow: rgba(0, 229, 160, 0.22);
-      --brand-tint: rgba(0, 229, 160, 0.09);
+      --card-bg: #00D992;
+      --card-ink: #06140F;
+      --btn-buy-bg: #06140F;
+      --btn-buy-ink: #00D992;
+      --btn-sell-bg: rgba(6, 20, 15, 0.12);
+      --btn-sell-ink: #06140F;
+      --logo-filter: brightness(0);
     }
     .m-card.brand-suno {
-      --brand: #FF5E3A;
-      --brand-bd: rgba(255, 94, 58, 0.36);
-      --brand-glow: rgba(255, 94, 58, 0.24);
-      --brand-tint: rgba(255, 94, 58, 0.11);
+      --card-bg: #FF4D2A;
+      --card-ink: #FFFFFF;
+      --btn-buy-bg: #160907;
+      --btn-buy-ink: #FFFFFF;
+      --btn-sell-bg: rgba(255, 255, 255, 0.18);
+      --btn-sell-ink: #FFFFFF;
+      --logo-filter: brightness(0) invert(1);
     }
 
-    .mc-watermark {
+    .mc-wm {
       position: absolute;
-      right: -12px;
-      top: -10px;
-      width: 112px;
-      height: 112px;
-      opacity: 0.11;
-      pointer-events: none;
+      right: -18px;
+      top: -16px;
+      width: 126px;
+      height: 126px;
+      opacity: 0.10;
       object-fit: contain;
-      filter: saturate(1.1);
+      pointer-events: none;
+      filter: var(--logo-filter);
     }
 
-    .mc-top {
+    .mc-head {
       position: relative;
       z-index: 1;
       display: flex;
       align-items: center;
-      gap: 11px;
+      gap: 10px;
     }
-    .logo-box {
-      width: 40px;
-      height: 40px;
-      background: rgba(8, 9, 12, 0.78);
-      border: 1px solid var(--brand-bd, var(--line-strong));
-      display: flex;
-      align-items: center;
-      justify-content: center;
+    .mc-logo {
+      width: 32px;
+      height: 32px;
+      object-fit: contain;
       flex-shrink: 0;
-      overflow: hidden;
-      padding: 6px;
+      filter: var(--logo-filter);
     }
-    .logo-box.full { padding: 0; border-color: rgba(212, 255, 0, 0.65); }
-    .logo-box img { width: 100%; height: 100%; object-fit: contain; display: block; }
-    .logo-box.full img { object-fit: cover; }
-
-    .mc-title-wrap { flex: 1; min-width: 0; }
-    .mc-brand-name {
-      font-size: 18px;
+    .mc-name {
+      font-size: 19px;
       font-weight: 800;
-      letter-spacing: -0.02em;
-      line-height: 1.1;
-      color: var(--text);
-    }
-    .mc-pair {
-      font-family: var(--font-mono);
-      font-size: 10.5px;
-      color: var(--brand, var(--muted));
-      margin-top: 4px;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      opacity: 0.92;
+      letter-spacing: -0.025em;
+      line-height: 1;
     }
 
-    .mc-rate {
+    .mc-price {
       position: relative;
       z-index: 1;
-      margin-top: auto;
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      padding-top: 10px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
       font-family: var(--font-mono);
-    }
-    .mc-cents {
-      font-size: 24px;
+      font-size: 36px;
       font-weight: 700;
-      color: var(--text);
+      letter-spacing: -0.04em;
+      line-height: 1;
+      margin: 18px 0 16px;
       font-variant-numeric: tabular-nums;
-      letter-spacing: -0.02em;
-    }
-    .mc-off {
-      font-size: 10.5px;
-      font-weight: 700;
-      color: #07080B;
-      background: var(--brand, var(--buy));
-      padding: 2px 7px;
-      letter-spacing: 0.04em;
     }
 
     .mc-actions {
@@ -326,31 +243,19 @@
       gap: 8px;
     }
     .pm-btn {
-      border: 1px solid var(--line-strong);
-      padding: 9px 8px;
+      border: none;
+      padding: 10px 8px;
       font-family: var(--font-mono);
       font-size: 11px;
       font-weight: 700;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.05em;
       text-transform: uppercase;
       cursor: pointer;
-      text-align: center;
       white-space: nowrap;
-      backdrop-filter: blur(4px);
     }
-    .pm-btn.buy { background: rgba(34, 197, 94, 0.16); border-color: var(--buy-bd); color: #4ADE80; }
-    .pm-btn.buy:hover { background: var(--buy); color: #050505; }
-    .pm-btn.sell { background: rgba(255, 106, 0, 0.16); border-color: var(--sell-bd); color: #FF8C3B; }
-    .pm-btn.sell:hover { background: var(--sell); color: #050505; }
-
-    .mc-vol {
-      position: relative;
-      z-index: 1;
-      font-family: var(--font-mono);
-      font-size: 10px;
-      color: var(--muted);
-      letter-spacing: 0.05em;
-    }
+    .pm-btn.buy { background: var(--btn-buy-bg); color: var(--btn-buy-ink); }
+    .pm-btn.sell { background: var(--btn-sell-bg); color: var(--btn-sell-ink); }
+    .pm-btn:hover { opacity: 0.88; }
 
     .book-panel {
       border: 1px solid var(--line);
@@ -358,101 +263,89 @@
     }
     .book-tabs {
       display: flex;
-      justify-content: space-between;
-      align-items: center;
+      gap: 4px;
       border-bottom: 1px solid var(--line);
       padding: 0 14px;
-      background: #0B0D12;
     }
-    .bt-left { display: flex; gap: 6px; }
     .bt-btn {
       background: transparent;
       border: none;
       border-bottom: 2px solid transparent;
       color: var(--muted);
       font-family: var(--font-mono);
-      font-size: 10.5px;
-      font-weight: 600;
-      letter-spacing: 0.07em;
-      text-transform: uppercase;
-      padding: 11px 10px;
-      cursor: pointer;
-    }
-    .bt-btn.active { color: var(--text); border-bottom-color: var(--sell); }
-    .bt-btn:focus:not(:focus-visible) { outline: none; }
-    .bt-filter { font-family: var(--font-mono); font-size: 10px; color: var(--muted); }
-
-    .ob-head, .ob-row {
-      display: grid;
-      grid-template-columns: 124px minmax(180px, 1fr) 74px 82px 84px 128px;
-      gap: 10px;
-      align-items: center;
-      padding: 11px 14px;
-      border-bottom: 1px solid var(--line);
-    }
-    .ob-head {
-      background: #0B0D12;
-      font-family: var(--font-mono);
-      font-size: 9.5px;
-      font-weight: 600;
-      color: var(--dim);
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-    }
-    .ob-head span:last-child { text-align: right; }
-    .ob-row:last-child { border-bottom: none; }
-    .ob-row:hover { background: #131620; }
-
-    .ob-prov { display: flex; align-items: center; gap: 8px; }
-    .ob-logo {
-      width: 22px;
-      height: 22px;
-      object-fit: contain;
-      flex-shrink: 0;
-    }
-
-    .tag {
-      display: inline-block;
-      font-family: var(--font-mono);
-      font-size: 9.5px;
+      font-size: 11px;
       font-weight: 600;
       letter-spacing: 0.06em;
       text-transform: uppercase;
-      padding: 2px 6px;
-      border: 1px solid var(--line-strong);
-      color: var(--muted);
-      white-space: nowrap;
+      padding: 12px 10px;
+      cursor: pointer;
     }
-    .tag.buy { border-color: var(--buy-bd); color: var(--buy); background: var(--buy-bg); }
-    .tag.sell { border-color: var(--sell-bd); color: var(--sell); background: var(--sell-bg); }
+    .bt-btn.active { color: var(--text); border-bottom-color: var(--text); }
+    .bt-btn:focus:not(:focus-visible) { outline: none; }
 
-    .ob-title { font-size: 13px; font-weight: 700; }
-    .ob-prompt {
-      font-family: var(--font-mono);
-      font-size: 10.5px;
-      color: var(--muted);
-      margin-top: 2px;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
+    .ob-row {
+      display: grid;
+      grid-template-columns: 132px minmax(140px, 1fr) 64px 78px 96px;
+      gap: 12px;
+      align-items: center;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+    .ob-row:last-child { border-bottom: none; }
+    .ob-row:hover { background: #13151B; }
+
+    .ob-prov { display: flex; align-items: center; gap: 9px; }
+    .ob-logo { width: 20px; height: 20px; object-fit: contain; flex-shrink: 0; }
+    .ob-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      white-space: nowrap;
       overflow: hidden;
+      text-overflow: ellipsis;
     }
     .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
+    .side-tag {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .side-tag.buy { color: var(--buy); }
+    .side-tag.sell { color: var(--sell); }
+
+    .btn-sm {
+      background: var(--elevated);
+      border: 1px solid var(--line-strong);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      padding: 6px 10px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-sm.buy { border-color: rgba(34, 197, 94, 0.45); color: #4ADE80; }
+    .btn-sm.sell { border-color: rgba(255, 106, 0, 0.45); color: #FF8C3B; }
+    .btn-sm.danger { color: var(--crit); }
+
     .slip {
       position: sticky;
-      top: 72px;
+      top: 76px;
       border: 1px solid var(--line-strong);
       background: var(--surface);
     }
     .slip-head {
-      padding: 14px 16px;
-      border-bottom: 1px solid var(--line);
+      padding: 16px;
       display: flex;
       align-items: center;
       gap: 11px;
-      background: #0B0D13;
+      border-bottom: 1px solid var(--line);
     }
+    .slip-logo { width: 28px; height: 28px; object-fit: contain; }
+    .slip-name { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+
     .slip-tabs {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -464,86 +357,96 @@
       background: transparent;
       color: var(--muted);
       font-family: var(--font-mono);
-      font-size: 11px;
+      font-size: 11.5px;
       font-weight: 700;
-      letter-spacing: 0.07em;
+      letter-spacing: 0.06em;
       text-transform: uppercase;
-      padding: 12px 10px;
+      padding: 12px;
       cursor: pointer;
     }
     .slip-tab:last-child { border-right: none; }
-    .slip-tab.active.buy { color: var(--buy); box-shadow: inset 0 -2px 0 var(--buy); background: var(--buy-bg); }
-    .slip-tab.active.sell { color: var(--sell); box-shadow: inset 0 -2px 0 var(--sell); background: var(--sell-bg); }
+    .slip-tab.active.buy { color: var(--buy); box-shadow: inset 0 -2px 0 var(--buy); }
+    .slip-tab.active.sell { color: var(--sell); box-shadow: inset 0 -2px 0 var(--sell); }
 
-    .slip-body { padding: 15px 16px; display: flex; flex-direction: column; gap: 13px; }
-    .daemon-autofill {
-      border: 1px solid var(--sell-bd);
-      background: var(--sell-bg);
-      padding: 9px 10px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
+    .slip-body { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+    .amt-input {
+      width: 100%;
+      background: #07080B;
+      border: 1px solid var(--line-strong);
+      color: var(--text);
       font-family: var(--font-mono);
-      font-size: 10.5px;
+      font-size: 24px;
+      font-weight: 700;
+      padding: 10px 12px;
+      outline: none;
     }
-    .field label {
+    .amt-input:focus { border-color: var(--text); }
+
+    .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .chip {
+      background: var(--elevated);
+      border: 1px solid var(--line);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 6px 4px;
+      cursor: pointer;
+    }
+    .chip:hover { border-color: var(--line-strong); }
+
+    .rate-row {
       display: flex;
       justify-content: space-between;
       font-family: var(--font-mono);
-      font-size: 10px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.07em;
+      font-size: 11px;
       color: var(--muted);
       margin-bottom: 6px;
     }
-    .field input, .field textarea {
-      width: 100%;
-      background: #08090C;
-      border: 1px solid var(--line-strong);
-      color: var(--text);
-      font-family: var(--font-mono);
-      font-size: 13px;
-      padding: 9px 10px;
-      outline: none;
-    }
-    .field input:focus, .field textarea:focus { border-color: var(--sell); }
-    .amount-input { font-size: 20px !important; font-weight: 700; }
+    .slider { width: 100%; accent-color: var(--text); cursor: pointer; }
 
-    .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 7px; }
-    .chip {
-      background: var(--elevated);
-      border: 1px solid var(--line-strong);
-      color: var(--text);
+    .toggle-note {
+      background: transparent;
+      border: none;
+      color: var(--muted);
       font-family: var(--font-mono);
       font-size: 10.5px;
-      font-weight: 600;
-      padding: 5px 4px;
+      text-transform: uppercase;
+      text-align: left;
       cursor: pointer;
+      padding: 0;
     }
-    .chip:hover { border-color: var(--muted); }
+    .toggle-note:hover { color: var(--text); }
 
-    .slider { width: 100%; accent-color: var(--sell); cursor: pointer; }
-
-    .breakdown {
-      border: 1px solid var(--line);
-      background: #0A0B0F;
-      padding: 10px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
+    .note-box { display: none; flex-direction: column; gap: 7px; }
+    .note-box.open { display: flex; }
+    .note-box input {
+      width: 100%;
+      background: #07080B;
+      border: 1px solid var(--line-strong);
+      color: var(--text);
       font-family: var(--font-mono);
-      font-size: 11px;
+      font-size: 12px;
+      padding: 8px 10px;
+      outline: none;
     }
-    .bk-row { display: flex; justify-content: space-between; color: var(--muted); }
-    .bk-row b { color: var(--text); font-weight: 600; }
-    .bk-row b.ok { color: var(--buy); }
+
+    .summary-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 10px 0;
+      border-top: 1px solid var(--line);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .summary-line b { color: var(--buy); font-size: 16px; }
 
     .cta {
       width: 100%;
       border: none;
-      padding: 12px 14px;
+      padding: 13px;
       font-family: var(--font-mono);
       font-size: 12px;
       font-weight: 700;
@@ -555,28 +458,12 @@
     .cta.sell { background: var(--sell); color: #050505; }
     .cta:hover { filter: brightness(1.08); }
 
-    .btn-sm {
-      background: var(--elevated);
-      border: 1px solid var(--line-strong);
-      color: var(--text);
-      font-family: var(--font-mono);
-      font-size: 10px;
-      font-weight: 600;
-      text-transform: uppercase;
-      padding: 5px 9px;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .btn-sm.buy { background: var(--buy-bg); border-color: var(--buy-bd); color: var(--buy); }
-    .btn-sm.sell { background: var(--sell-bg); border-color: var(--sell-bd); color: var(--sell); }
-    .btn-sm.danger { color: var(--crit); }
-
     .toast {
       position: fixed;
       bottom: 20px;
-      right: 22px;
+      right: 24px;
       background: var(--elevated);
-      border: 1px solid var(--buy-bd);
+      border: 1px solid var(--line-strong);
       color: var(--text);
       font-family: var(--font-mono);
       font-size: 11.5px;
@@ -594,27 +481,16 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
           <path d="M12.7 2.2c.4 3.4-1.7 5.5-3.4 7.3-1.4 1.5-2.6 2.8-2.6 5.1 0 3 2.4 5.4 5.3 5.4 3.3 0 5.8-2.5 5.8-6 0-2.6-1.4-5.1-3-6.8-.1 1.7-.9 2.9-2.1 3.4.9-2.1 1-5.6 0-8.4Z" fill="#FF6A00"/>
         </svg>
-        <span>UNBURN MARKET</span>
+        <span>UNBURN</span>
       </a>
       <div class="search-box">
-        <input id="searchInput" placeholder="Search Higgsfield, Claude, Runway, OpenAI..." oninput="renderAll()" />
+        <input id="searchInput" placeholder="Search..." oninput="renderAll()" />
       </div>
-      <div class="top-stats">
-        <span>24H VOL <b id="statVol">$0</b></span>
+      <div class="top-right">
+        <button class="daemon-pill" id="daemonPill" onclick="onDaemonPillClick()">DAEMON</button>
       </div>
-      <a class="daemon-pill" id="daemonPill" href="http://127.0.0.1:4242/" target="_blank" rel="noreferrer">LOCAL DAEMON ↗</a>
     </div>
   </header>
-
-  <nav class="cat-bar">
-    <div class="cat-inner">
-      <button class="cat-btn active" data-cat="ALL" onclick="setCategory('ALL')">All Markets</button>
-      <button class="cat-btn" data-cat="VIDEO" onclick="setCategory('VIDEO')">Video</button>
-      <button class="cat-btn" data-cat="CODE" onclick="setCategory('CODE')">Code</button>
-      <button class="cat-btn" data-cat="API" onclick="setCategory('API')">API</button>
-      <button class="cat-btn" data-cat="AUDIO" onclick="setCategory('AUDIO')">Audio</button>
-    </div>
-  </nav>
 
   <main class="shell">
     <div>
@@ -622,11 +498,8 @@
 
       <section class="book-panel">
         <div class="book-tabs">
-          <div class="bt-left">
-            <button class="bt-btn active" id="tabBook" onclick="setBookTab('orders')">Orderbook</button>
-            <button class="bt-btn" id="tabTrades" onclick="setBookTab('trades')">Trades</button>
-          </div>
-          <span class="bt-filter" id="bookScope"></span>
+          <button class="bt-btn active" id="tabBook" onclick="setBookTab('orders')">Orders</button>
+          <button class="bt-btn" id="tabTrades" onclick="setBookTab('trades')">Trades</button>
         </div>
         <div id="bookContent"></div>
       </section>
@@ -634,56 +507,42 @@
 
     <aside class="slip">
       <div class="slip-head">
-        <div class="logo-box" id="slipLogoBox"><img id="slipLogoImg" src="/logos/higgsfield.png" alt="" /></div>
-        <div style="min-width:0">
-          <div class="mc-brand-name" style="font-size:16px" id="slipTitle">Higgsfield</div>
-          <div class="mono" style="font-size:10.5px;color:var(--muted);margin-top:2px" id="slipSub">-> OpenAI / Claude</div>
-        </div>
+        <img class="slip-logo" id="slipLogoImg" src="/logos/higgsfield.png" alt="" />
+        <div class="slip-name" id="slipTitle">Higgsfield</div>
       </div>
 
       <div class="slip-tabs">
-        <button class="slip-tab active buy" id="slipBuyTab" onclick="setSlipSide('buy')">Buy Credits</button>
-        <button class="slip-tab" id="slipSellTab" onclick="setSlipSide('sell')">Sell Unused</button>
+        <button class="slip-tab active buy" id="slipBuyTab" onclick="setSlipSide('buy')">Buy</button>
+        <button class="slip-tab" id="slipSellTab" onclick="setSlipSide('sell')">Sell</button>
       </div>
 
       <div class="slip-body">
-        <div id="daemonAutofill" style="display:none"></div>
+        <input class="amt-input" id="slipAmount" type="number" step="0.10" min="0.10" value="5.00" oninput="updateBreakdown()" />
 
-        <div class="field">
-          <label>
-            <span>Amount ($ USD)</span>
-            <span id="slipTraderLbl" style="color:var(--dim)">WEB</span>
-          </label>
-          <input class="amount-input" id="slipAmount" type="number" step="0.10" min="0.10" value="1.20" oninput="updateBreakdown()" />
-          <div class="chips">
-            <button class="chip" onclick="addAmount(1)">+$1</button>
-            <button class="chip" onclick="addAmount(5)">+$5</button>
-            <button class="chip" onclick="addAmount(10)">+$10</button>
-            <button class="chip" onclick="addAmount(25)">+$25</button>
-          </div>
+        <div class="chips">
+          <button class="chip" onclick="addAmount(1)">+$1</button>
+          <button class="chip" onclick="addAmount(5)">+$5</button>
+          <button class="chip" onclick="addAmount(10)">+$10</button>
+          <button class="chip" onclick="addAmount(25)">+$25</button>
         </div>
 
-        <div class="field">
-          <label>
-            <span>Clearing Rate</span>
-            <span id="slipRateVal" style="color:var(--buy)">78¢ (22% OFF)</span>
-          </label>
+        <div>
+          <div class="rate-row">
+            <span>RATE</span>
+            <span id="slipRateVal" style="color:var(--text)">78¢</span>
+          </div>
           <input class="slider" id="slipPrice" type="range" min="55" max="98" value="78" oninput="updateBreakdown()" />
         </div>
 
-        <div class="field" id="promptFieldWrap">
-          <label>
-            <span id="promptFieldLbl">Prompt (Optional)</span>
-          </label>
-          <input id="slipTitleIn" placeholder="Short title" style="margin-bottom:6px;font-size:11.5px" />
-          <textarea id="slipPromptIn" rows="2" placeholder="Prompt or specs..." style="font-size:11.5px;resize:vertical"></textarea>
+        <button class="toggle-note" id="toggleNoteBtn" onclick="toggleNote()">+ Add prompt</button>
+        <div class="note-box" id="noteBox">
+          <input id="slipTitleIn" placeholder="Title" />
+          <input id="slipPromptIn" placeholder="Prompt" />
         </div>
 
-        <div class="breakdown">
-          <div class="bk-row"><span id="bkPayLbl">You Pay</span><b id="bkPay">$1.20</b></div>
-          <div class="bk-row"><span id="bkGetLbl">Credit Value</span><b class="ok" id="bkGet">$1.54</b></div>
-          <div class="bk-row"><span>Savings</span><b class="ok" id="bkSave">+$0.34 (22%)</b></div>
-          <div class="bk-row"><span>Fee</span><b>0.0%</b></div>
+        <div class="summary-line">
+          <span id="bkGetLbl">Receive</span>
+          <b id="bkGet">$6.41</b>
         </div>
 
         <button class="cta buy" id="slipSubmitBtn" onclick="submitOrder()">Buy Higgsfield</button>
@@ -696,25 +555,22 @@
   <script>
     const $ = id => document.getElementById(id);
     const fmtUSD = n => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const fmtVol = n => n >= 1000 ? '$' + (n / 1000).toFixed(1) + 'K' : '$' + Math.round(n);
 
     const BRANDS = {
-      higgsfield: { name: 'Higgsfield', pair: '-> OpenAI / Claude', logo: '/logos/higgsfield.png', full: true },
-      claude:     { name: 'Claude Max', pair: '-> Higgsfield / GPT', logo: '/logos/claude.svg', full: false },
-      runway:     { name: 'Runway Gen-4', pair: '-> Claude / GPT-5', logo: '/logos/runway.svg', full: false },
-      openai:     { name: 'OpenAI / Codex', pair: '-> Claude / Video', logo: '/logos/openai.svg', full: false },
-      kling:      { name: 'Kling 2.0', pair: '-> OpenAI / Claude', logo: '/logos/kling.svg', full: false },
-      suno:       { name: 'Suno', pair: '-> GPT-5 / Claude', logo: '/logos/suno.svg', full: false },
-      midjourney: { name: 'Midjourney', pair: '-> OpenAI / Claude', logo: '/logos/midjourney.svg', full: false },
-      gemini:     { name: 'Gemini', pair: '-> Claude / Video', logo: '/logos/gemini.svg', full: false }
+      higgsfield: { name: 'Higgsfield', logo: '/logos/higgsfield.png' },
+      claude:     { name: 'Claude Max', logo: '/logos/claude.svg' },
+      runway:     { name: 'Runway', logo: '/logos/runway.svg' },
+      openai:     { name: 'OpenAI', logo: '/logos/openai.svg' },
+      kling:      { name: 'Kling', logo: '/logos/kling.svg' },
+      suno:       { name: 'Suno', logo: '/logos/suno.svg' }
     };
 
-    let snap = { markets: [], orders: [], trades: [], online_nodes: 0, total_vol: 0, open_orders: 0 };
-    let activeCat = 'ALL';
+    let snap = { markets: [], orders: [], trades: [] };
     let selectedMarketId = 'higgsfield';
     let slipSide = 'buy';
     let bookTab = 'orders';
     let daemonState = null;
+    let spareSub = null;
 
     let traderId = localStorage.getItem('unburn_trader_id');
     if (!traderId) {
@@ -728,24 +584,18 @@
 
     function brandMeta(provider) {
       const k = (provider || '').toLowerCase();
-      return BRANDS[k] || { name: provider, pair: '-> Credits', logo: '/logos/openai.svg', full: false };
+      return BRANDS[k] || { name: provider, logo: '/logos/openai.svg' };
     }
 
     function showToast(msg) {
       const t = $('toast');
       t.textContent = msg;
       t.classList.add('show');
-      setTimeout(() => t.classList.remove('show'), 3200);
+      setTimeout(() => t.classList.remove('show'), 2800);
     }
 
     function getSelectedMarket() {
       return (snap.markets || []).find(m => m.id === selectedMarketId) || (snap.markets || [])[0] || null;
-    }
-
-    function setCategory(cat) {
-      activeCat = cat;
-      document.querySelectorAll('.cat-btn').forEach(b => b.classList.toggle('active', b.dataset.cat === cat));
-      renderAll();
     }
 
     function setBookTab(tab) {
@@ -755,22 +605,24 @@
       renderBook();
     }
 
+    function toggleNote() {
+      const box = $('noteBox');
+      const open = box.classList.toggle('open');
+      $('toggleNoteBtn').textContent = open ? '- Hide prompt' : '+ Add prompt';
+    }
+
     function selectMarket(id, side) {
       selectedMarketId = id;
       if (side) slipSide = side;
       const m = getSelectedMarket();
-      if (m) {
-        $('slipPrice').value = slipSide === 'buy' ? m.buy_price_cents : m.sell_price_cents;
-      }
+      if (m) $('slipPrice').value = slipSide === 'buy' ? m.buy_price_cents : m.sell_price_cents;
       renderAll();
     }
 
     function setSlipSide(side) {
       slipSide = side;
       const m = getSelectedMarket();
-      if (m) {
-        $('slipPrice').value = slipSide === 'buy' ? m.buy_price_cents : m.sell_price_cents;
-      }
+      if (m) $('slipPrice').value = slipSide === 'buy' ? m.buy_price_cents : m.sell_price_cents;
       renderSlip();
     }
 
@@ -783,67 +635,45 @@
     function updateBreakdown() {
       const amt = Math.max(0.10, parseFloat($('slipAmount').value) || 0);
       const cents = Math.max(30, Math.min(100, parseInt($('slipPrice').value, 10) || 80));
-      const disc = 100 - cents;
       const creditVal = amt / (cents / 100);
-      const save = creditVal - amt;
-      $('slipRateVal').textContent = `${cents}¢ (${disc}% OFF)`;
-      $('bkPayLbl').textContent = slipSide === 'buy' ? 'You Pay' : 'You Receive';
-      $('bkGetLbl').textContent = slipSide === 'buy' ? 'Credit Value' : 'Quota Listed';
-      $('bkPay').textContent = fmtUSD(amt);
-      $('bkGet').textContent = fmtUSD(creditVal);
-      $('bkSave').textContent = `+${fmtUSD(save)} (${disc}%)`;
+      $('slipRateVal').textContent = `${cents}¢`;
+      $('bkGetLbl').textContent = slipSide === 'buy' ? 'You get' : 'You earn';
+      $('bkGet').textContent = slipSide === 'buy' ? fmtUSD(creditVal) : fmtUSD(amt);
     }
 
     function renderSlip() {
       const m = getSelectedMarket();
       if (!m) return;
       const b = brandMeta(m.provider);
-      $('slipLogoBox').className = 'logo-box' + (b.full ? ' full' : '');
       $('slipLogoImg').src = b.logo;
-      $('slipLogoImg').alt = b.name;
       $('slipTitle').textContent = b.name;
-      $('slipSub').textContent = `${b.pair} | ${m.buy_price_cents}¢`;
       $('slipBuyTab').className = 'slip-tab ' + (slipSide === 'buy' ? 'active buy' : '');
       $('slipSellTab').className = 'slip-tab ' + (slipSide === 'sell' ? 'active sell' : '');
       $('slipSubmitBtn').className = 'cta ' + slipSide;
-      $('slipSubmitBtn').textContent = slipSide === 'buy' ? `Buy ${b.name}` : `Sell ${b.name}`;
-      const isCreativeBuy = m.settlement_type === 'JOB ESCROW' && slipSide === 'buy';
-      $('promptFieldLbl').textContent = isCreativeBuy ? 'Prompt (Optional)' : 'Note (Optional)';
-      $('slipTitleIn').placeholder = isCreativeBuy ? 'Title (e.g. 5s product shot)' : `Label (e.g. Unused ${b.name})`;
-      $('slipPromptIn').placeholder = isCreativeBuy ? 'Prompt & specs...' : 'Optional details...';
-      $('slipTraderLbl').textContent = daemonState?.swap?.address ? daemonState.swap.address.slice(0, 10) : traderId.toUpperCase();
+      $('slipSubmitBtn').textContent = (slipSide === 'buy' ? 'Buy ' : 'Sell ') + b.name;
       updateBreakdown();
     }
 
     function renderCards() {
       const q = ($('searchInput').value || '').trim().toLowerCase();
       const filtered = (snap.markets || []).filter(m => {
-        if (activeCat !== 'ALL' && m.category !== activeCat) return false;
         const b = brandMeta(m.provider);
-        if (q && !(b.name + ' ' + b.pair + ' ' + m.provider + ' ' + m.category).toLowerCase().includes(q)) return false;
-        return true;
+        return !q || (b.name + ' ' + m.provider).toLowerCase().includes(q);
       });
       $('cardsGrid').innerHTML = filtered.map(m => {
         const b = brandMeta(m.provider);
         return `
           <article class="m-card brand-${esc(m.provider)} ${m.id === selectedMarketId ? 'selected' : ''}" onclick="selectMarket('${m.id}')">
-            <img class="mc-watermark" src="${b.logo}" alt="" />
-            <div class="mc-top">
-              <div class="logo-box ${b.full ? 'full' : ''}"><img src="${b.logo}" alt="${esc(b.name)}" /></div>
-              <div class="mc-title-wrap">
-                <div class="mc-brand-name">${esc(b.name)}</div>
-                <div class="mc-pair">${esc(b.pair)}</div>
-              </div>
+            <img class="mc-wm" src="${b.logo}" alt="" />
+            <div class="mc-head">
+              <img class="mc-logo" src="${b.logo}" alt="${esc(b.name)}" />
+              <div class="mc-name">${esc(b.name)}</div>
             </div>
-            <div class="mc-rate">
-              <span class="mc-cents">${m.buy_price_cents}¢</span>
-              <span class="mc-off">${m.discount_pct}% OFF</span>
-            </div>
+            <div class="mc-price">${m.buy_price_cents}¢</div>
             <div class="mc-actions">
-              <button class="pm-btn buy" onclick="event.stopPropagation();selectMarket('${m.id}','buy')">Buy ${m.buy_price_cents}¢</button>
-              <button class="pm-btn sell" onclick="event.stopPropagation();selectMarket('${m.id}','sell')">Sell ${m.sell_price_cents}¢</button>
+              <button class="pm-btn buy" onclick="event.stopPropagation();selectMarket('${m.id}','buy')">Buy</button>
+              <button class="pm-btn sell" onclick="event.stopPropagation();selectMarket('${m.id}','sell')">Sell</button>
             </div>
-            <div class="mc-vol">${fmtVol(m.volume_24h_usd)} VOL</div>
           </article>
         `;
       }).join('');
@@ -853,78 +683,59 @@
       const el = $('bookContent');
       if (bookTab === 'trades') {
         const trades = snap.trades || [];
-        $('bookScope').textContent = '';
         if (!trades.length) {
-          el.innerHTML = `<div style="padding:18px 14px;color:var(--muted)" class="mono">No settled trades yet.</div>`;
+          el.innerHTML = `<div style="padding:18px 16px;color:var(--muted)" class="mono">No trades yet</div>`;
           return;
         }
-        el.innerHTML = `
-          <div class="ob-head"><span>Market</span><span>Counterparties</span><span>Rate</span><span>Paid</span><span>Value</span><span>Side</span></div>
-          ${trades.map(t => {
-            const b = brandMeta(t.provider);
-            return `
-              <div class="ob-row">
-                <div class="ob-prov"><img class="ob-logo" src="${b.logo}" alt="" /><span class="mono" style="font-size:11px;font-weight:600">${esc(b.name)}</span></div>
-                <div class="mono" style="font-size:11px;color:var(--muted)">${esc(t.maker)} -> ${esc(t.taker || 'settled')}</div>
-                <div class="mono">${t.price_cents}¢</div>
-                <div class="mono">${fmtUSD(t.amount_usd)}</div>
-                <div class="mono" style="color:var(--buy)">${fmtUSD(t.credit_value_usd)}</div>
-                <div style="text-align:right"><span class="tag ${t.side}">${esc(t.side)}</span></div>
-              </div>
-            `;
-          }).join('')}
-        `;
+        el.innerHTML = trades.map(t => {
+          const b = brandMeta(t.provider);
+          return `
+            <div class="ob-row">
+              <div class="ob-prov"><img class="ob-logo" src="${b.logo}" alt="" /><span class="mono" style="font-size:11.5px;font-weight:600">${esc(b.name)}</span></div>
+              <div class="mono" style="font-size:11px;color:var(--muted)">${esc(t.maker)}</div>
+              <div class="mono">${t.price_cents}¢</div>
+              <div class="mono" style="color:var(--buy)">${fmtUSD(t.amount_usd)}</div>
+              <div style="text-align:right"><span class="side-tag ${t.side}">${esc(t.side)}</span></div>
+            </div>
+          `;
+        }).join('');
         return;
       }
 
       const orders = (snap.orders || []).filter(o => o.status !== 'cancelled');
-      $('bookScope').textContent = '';
       if (!orders.length) {
-        el.innerHTML = `<div style="padding:18px 14px;color:var(--muted)" class="mono">No orders yet.</div>`;
+        el.innerHTML = `<div style="padding:18px 16px;color:var(--muted)" class="mono">No orders</div>`;
         return;
       }
-      el.innerHTML = `
-        <div class="ob-head"><span>Market</span><span>Order</span><span>Rate</span><span>Size</span><span>Status</span><span>Action</span></div>
-        ${orders.map(o => {
-          const b = brandMeta(o.provider);
-          const isMine = o.maker === currentTrader();
-          let act = `<span class="mono" style="font-size:10px;color:var(--dim)">${esc(o.status)}</span>`;
-          if (o.status === 'open') {
-            if (isMine) {
-              act = `<button class="btn-sm danger" onclick="orderAction('${o.id}','cancel')">Cancel</button>`;
-            } else if (o.side === 'sell') {
-              act = `<button class="btn-sm buy" onclick="orderAction('${o.id}','fill')">Buy Now</button>`;
-            } else {
-              act = `<button class="btn-sm sell" onclick="orderAction('${o.id}','claim')">Claim</button>`;
-            }
-          } else if (o.status === 'claimed') {
-            act = `<button class="btn-sm sell" onclick="deliverPrompt('${o.id}')">Submit URL</button>`;
-          } else if (o.status === 'delivered') {
-            act = `<button class="btn-sm buy" onclick="orderAction('${o.id}','release')">Settle</button>`;
-          } else if (o.status === 'released') {
-            act = `<span class="tag buy">SETTLED</span>`;
-          }
-          return `
-            <div class="ob-row">
-              <div class="ob-prov">
-                <img class="ob-logo" src="${b.logo}" alt="" />
-                <div>
-                  <span class="tag ${o.side}">${esc(o.side)}</span>
-                  <div class="mono" style="font-size:10px;color:var(--muted);margin-top:2px">${esc(b.name)}</div>
-                </div>
+      el.innerHTML = orders.map(o => {
+        const b = brandMeta(o.provider);
+        const isMine = o.maker === currentTrader();
+        let act = `<span class="mono" style="font-size:10.5px;color:var(--muted)">${esc(o.status)}</span>`;
+        if (o.status === 'open') {
+          if (isMine) act = `<button class="btn-sm danger" onclick="orderAction('${o.id}','cancel')">Cancel</button>`;
+          else if (o.side === 'sell') act = `<button class="btn-sm buy" onclick="orderAction('${o.id}','fill')">Buy</button>`;
+          else act = `<button class="btn-sm sell" onclick="orderAction('${o.id}','claim')">Claim</button>`;
+        } else if (o.status === 'claimed') {
+          act = `<button class="btn-sm sell" onclick="deliverPrompt('${o.id}')">Deliver</button>`;
+        } else if (o.status === 'delivered') {
+          act = `<button class="btn-sm buy" onclick="orderAction('${o.id}','release')">Settle</button>`;
+        }
+        return `
+          <div class="ob-row">
+            <div class="ob-prov">
+              <img class="ob-logo" src="${b.logo}" alt="" />
+              <div>
+                <div class="mono" style="font-size:11.5px;font-weight:600">${esc(b.name)}</div>
+                <span class="side-tag ${o.side}">${esc(o.side)}</span>
               </div>
-              <div style="min-width:0">
-                <div class="ob-title">${esc(o.title)}</div>
-                ${o.prompt ? `<div class="ob-prompt">${esc(o.prompt)}</div>` : ''}
-              </div>
-              <div class="mono">${o.price_cents}¢</div>
-              <div class="mono" style="font-weight:600">${fmtUSD(o.amount_usd)}</div>
-              <div><span class="tag">${esc(o.status)}</span></div>
-              <div style="text-align:right">${act}</div>
             </div>
-          `;
-        }).join('')}
-      `;
+            <div class="ob-title">${esc(o.title)}</div>
+            <div class="mono">${o.price_cents}¢</div>
+            <div class="mono" style="font-weight:600">${fmtUSD(o.amount_usd)}</div>
+            <div style="text-align:right">${act}</div>
+          </div>
+        `;
+      }).join('');
     }
 
     function currentTrader() {
@@ -932,7 +743,6 @@
     }
 
     function renderAll() {
-      $('statVol').textContent = fmtVol(snap.total_vol || 0);
       renderCards();
       renderSlip();
       renderBook();
@@ -944,7 +754,7 @@
       const body = {
         market_id: m.id,
         side: slipSide,
-        amount_usd: parseFloat($('slipAmount').value) || 1.2,
+        amount_usd: parseFloat($('slipAmount').value) || 5.0,
         price_cents: parseInt($('slipPrice').value, 10) || m.buy_price_cents,
         title: $('slipTitleIn').value.trim(),
         prompt: $('slipPromptIn').value.trim(),
@@ -957,12 +767,12 @@
       });
       const data = await r.json();
       if (!r.ok) {
-        showToast('Error: ' + (data.error || 'failed'));
+        showToast(data.error || 'Error');
         return;
       }
       $('slipTitleIn').value = '';
       $('slipPromptIn').value = '';
-      showToast(`Order ${data.id} placed (${data.price_cents}¢)`);
+      showToast(`Order placed (${data.price_cents}¢)`);
       await loadMarkets();
     }
 
@@ -974,26 +784,30 @@
       });
       const data = await r.json();
       if (!r.ok) {
-        showToast('Error: ' + (data.error || 'action failed'));
+        showToast(data.error || 'Failed');
         return;
       }
-      showToast(`Order ${id} -> ${data.status.toUpperCase()}`);
+      showToast(data.status.toUpperCase());
       await loadMarkets();
     }
 
     function deliverPrompt(id) {
-      const u = window.prompt('Paste render artifact URL (https://...):', 'https://cdn.example.com/render.mp4');
+      const u = window.prompt('Render URL:', 'https://');
       if (u && u.trim()) orderAction(id, 'deliver', { artifact_url: u.trim() });
     }
 
-    function applyDaemonSpare(provider, freePct, monthly) {
-      const mId = provider === 'claude' ? 'claude' : (provider === 'openai' ? 'openai' : 'higgsfield');
-      selectMarket(mId, 'sell');
-      const est = Math.max(5, Math.round((monthly || 20) * (freePct / 100) * 0.25));
+    function onDaemonPillClick() {
+      if (!spareSub) {
+        window.open('http://127.0.0.1:4242/', '_blank');
+        return;
+      }
+      const p = spareSub.provider === 'claude' ? 'claude' : (spareSub.provider === 'openai' ? 'openai' : 'higgsfield');
+      const freePct = Math.max(0, 100 - Math.round(spareSub.utilization_pct || 0));
+      selectMarket(p, 'sell');
+      const est = Math.max(5, Math.round((spareSub.monthly_usd || 20) * (freePct / 100) * 0.25));
       $('slipAmount').value = est.toFixed(2);
-      $('slipTitleIn').value = `${freePct}% unused ${provider.toUpperCase()} quota`;
       updateBreakdown();
-      showToast(`Loaded ${freePct}% unused ${provider.toUpperCase()} quota`);
+      showToast(`Loaded ${freePct}% unused ${spareSub.provider.toUpperCase()}`);
     }
 
     async function probeLocalDaemon() {
@@ -1005,21 +819,13 @@
         if (!r.ok) return;
         daemonState = await r.json();
         const subs = daemonState.subscriptions || [];
-        const spare = subs.find(s => (s.utilization_pct || 0) < 70 && s.monthly_usd > 0) || subs[0];
-        if (spare) {
-          const freePct = Math.max(0, 100 - Math.round(spare.utilization_pct || 0));
+        spareSub = subs.find(s => (s.utilization_pct || 0) < 70 && s.monthly_usd > 0) || subs[0];
+        if (spareSub) {
+          const freePct = Math.max(0, 100 - Math.round(spareSub.utilization_pct || 0));
           const pill = $('daemonPill');
           pill.classList.add('linked');
-          pill.textContent = `${freePct}% ${spare.provider.toUpperCase()} FREE`;
-          const box = $('daemonAutofill');
-          box.style.display = 'flex';
-          box.className = 'daemon-autofill';
-          box.innerHTML = `
-            <span>Local: <b>${freePct}% unused ${esc(spare.provider.toUpperCase())}</b></span>
-            <button class="btn-sm sell" onclick="applyDaemonSpare('${esc(spare.provider)}', ${freePct}, ${Number(spare.monthly_usd || 20)})">Sell It</button>
-          `;
+          pill.textContent = `SELL ${freePct}% ${spareSub.provider.toUpperCase()}`;
         }
-        renderSlip();
       } catch {}
     }
 
