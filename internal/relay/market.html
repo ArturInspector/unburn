@@ -487,7 +487,8 @@
         <input id="searchInput" placeholder="Search..." oninput="renderAll()" />
       </div>
       <div class="top-right">
-        <button class="daemon-pill" id="daemonPill" onclick="onDaemonPillClick()">DAEMON</button>
+        <button class="daemon-pill" id="daemonPill" style="display:none" onclick="onDaemonPillClick()"></button>
+        <button class="daemon-pill" id="walletBtn" onclick="connectWallet()">CONNECT</button>
       </div>
     </div>
   </header>
@@ -571,6 +572,8 @@
     let bookTab = 'orders';
     let daemonState = null;
     let spareSub = null;
+    let connectedWallet = localStorage.getItem('unburn_eth_addr') || '';
+    let accountSnap = { balance_usd: 0 };
 
     let traderId = localStorage.getItem('unburn_trader_id');
     if (!traderId) {
@@ -739,26 +742,105 @@
     }
 
     function currentTrader() {
-      return daemonState?.swap?.address || traderId;
+      return connectedWallet || daemonState?.swap?.address || traderId;
+    }
+
+    function shortAddr(a) {
+      if (!a) return 'CONNECT';
+      return a.length > 12 ? a.slice(0, 6) + '..' + a.slice(-4) : a.toUpperCase();
+    }
+
+    function renderWalletBtn() {
+      const btn = $('walletBtn');
+      if (!btn) return;
+      const addr = connectedWallet || daemonState?.swap?.address || '';
+      const bal = Number(accountSnap?.balance_usd || 0);
+      if (addr) {
+        btn.classList.add('linked');
+        const balStr = bal !== 0 ? ` | ${bal >= 0 ? '+' : '-'}${fmtUSD(Math.abs(bal))}` : '';
+        btn.textContent = shortAddr(addr) + balStr;
+      } else {
+        btn.classList.remove('linked');
+        btn.textContent = 'CONNECT';
+      }
+    }
+
+    async function loadAccount() {
+      try {
+        const r = await fetch('/api/account?trader=' + encodeURIComponent(currentTrader()));
+        if (r.ok) {
+          accountSnap = await r.json();
+          renderWalletBtn();
+        }
+      } catch {}
+    }
+
+    async function connectWallet() {
+      if (window.ethereum) {
+        try {
+          const accts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+          if (accts && accts[0]) {
+            connectedWallet = accts[0].toLowerCase();
+            localStorage.setItem('unburn_eth_addr', connectedWallet);
+            renderWalletBtn();
+            await loadAccount();
+            renderBook();
+            showToast('Wallet connected: ' + shortAddr(connectedWallet));
+            return;
+          }
+        } catch {
+          showToast('Wallet cancelled');
+          return;
+        }
+      }
+      if (daemonState?.swap?.address) {
+        connectedWallet = daemonState.swap.address;
+        renderWalletBtn();
+        await loadAccount();
+        showToast('Linked local UNBURN node');
+        return;
+      }
+      const manual = window.prompt('Base / Ethereum address (or leave empty for guest session):', connectedWallet || '');
+      if (manual && manual.trim().startsWith('0x') && manual.trim().length === 42) {
+        connectedWallet = manual.trim().toLowerCase();
+        localStorage.setItem('unburn_eth_addr', connectedWallet);
+        renderWalletBtn();
+        await loadAccount();
+        renderBook();
+        showToast('Connected ' + shortAddr(connectedWallet));
+      } else {
+        showToast('Session ' + traderId.toUpperCase());
+      }
     }
 
     function renderAll() {
       renderCards();
       renderSlip();
       renderBook();
+      renderWalletBtn();
     }
 
     async function submitOrder() {
       const m = getSelectedMarket();
       if (!m) return;
+      const amt = parseFloat($('slipAmount').value) || 5.0;
+      const cents = parseInt($('slipPrice').value, 10) || m.buy_price_cents;
+      let sig = '';
+      if (connectedWallet && window.ethereum) {
+        try {
+          const msg = `UNBURN ${slipSide.toUpperCase()} ${m.provider.toUpperCase()} $${amt.toFixed(2)} @ ${cents}c`;
+          sig = await window.ethereum.request({ method: 'personal_sign', params: [msg, connectedWallet] });
+        } catch {}
+      }
       const body = {
         market_id: m.id,
         side: slipSide,
-        amount_usd: parseFloat($('slipAmount').value) || 5.0,
-        price_cents: parseInt($('slipPrice').value, 10) || m.buy_price_cents,
+        amount_usd: amt,
+        price_cents: cents,
         title: $('slipTitleIn').value.trim(),
         prompt: $('slipPromptIn').value.trim(),
-        trader: currentTrader()
+        trader: currentTrader(),
+        signature: sig
       };
       const r = await fetch('/api/orders', {
         method: 'POST',
@@ -774,6 +856,7 @@
       $('slipPromptIn').value = '';
       showToast(`Order placed (${data.price_cents}¢)`);
       await loadMarkets();
+      await loadAccount();
     }
 
     async function orderAction(id, action, extra) {
@@ -823,9 +906,12 @@
         if (spareSub) {
           const freePct = Math.max(0, 100 - Math.round(spareSub.utilization_pct || 0));
           const pill = $('daemonPill');
+          pill.style.display = 'inline-flex';
           pill.classList.add('linked');
           pill.textContent = `SELL ${freePct}% ${spareSub.provider.toUpperCase()}`;
         }
+        renderWalletBtn();
+        await loadAccount();
       } catch {}
     }
 
@@ -847,6 +933,7 @@
             if (f.type === 'market_update' && f.payload) {
               snap = f.payload;
               renderAll();
+              loadAccount();
             }
           } catch {}
         };
@@ -856,6 +943,7 @@
 
     loadMarkets();
     probeLocalDaemon();
+    loadAccount();
     connectWS();
   </script>
 </body>

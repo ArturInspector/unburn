@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: unburn-market
+    runtime: docker
+    plan: starter
+    region: oregon
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "4243"
+      - key: UNBURN_MARKET_DATA
+        value: /data/market.json
+    disk:
+      name: unburn-market-data
+      mountPath: /data
+      sizeGB: 1

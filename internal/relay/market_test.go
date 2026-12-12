@@ -86,4 +86,17 @@ func TestPolymarketWebExchangeOrderLifecycle(t *testing.T) {
 	if settled.Status != "released" {
 		t.Fatalf("expected released status, got %q", settled.Status)
 	}
+
+	accResp, err := http.Get(ts.URL + "/api/account?trader=web_bob")
+	if err != nil || accResp.StatusCode != http.StatusOK {
+		t.Fatalf("account fetch failed: %v", err)
+	}
+	var acc map[string]any
+	if err := json.NewDecoder(accResp.Body).Decode(&acc); err != nil {
+		t.Fatal(err)
+	}
+	_ = accResp.Body.Close()
+	if earned, _ := acc["earned_usd"].(float64); earned < 2.39 {
+		t.Fatalf("expected web_bob earned >= 2.40, got %v", acc["earned_usd"])
+	}
 }

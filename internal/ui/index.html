@@ -600,54 +600,49 @@
     <main class="main">
       <section id="view-live" class="view active">
         <div class="page-head">
-          <h1 class="page-title">Quota Monitor</h1>
+          <h1 class="page-title">Quotas</h1>
           <div class="head-actions">
             <div class="seg" id="rangeSeg">
               <button class="seg-btn active" data-range="7" onclick="setRange(7)">7D</button>
               <button class="seg-btn" data-range="14" onclick="setRange(14)">14D</button>
             </div>
-            <button class="btn" onclick="exportShareCardPNG()">Share Card</button>
-            <button class="btn" onclick="rescanLocal()">Refresh</button>
-            <button class="btn primary" onclick="switchView('swap')">Exchange ↗</button>
+            <button class="btn" onclick="exportShareCardPNG()">Share</button>
+            <button class="btn" onclick="rescanLocal()">↻</button>
+            <a class="btn primary" href="http://127.0.0.1:4243/" target="_blank" rel="noreferrer">Market ↗</a>
           </div>
         </div>
 
-        <div class="telemetry-strip">
+        <div class="telemetry-strip" style="grid-template-columns:repeat(3,minmax(0,1fr))">
           <div class="t-cell">
-            <span class="t-k">Active 5h Block</span>
+            <span class="t-k">5H Active</span>
             <span class="t-v accent" id="tSessionVal">IDLE</span>
-            <span class="t-sub" id="tSessionSub">NO ACTIVE 5H SESSION</span>
+            <span class="t-sub" id="tSessionSub"></span>
           </div>
           <div class="t-cell">
-            <span class="t-k">Unused Weekly Quota</span>
+            <span class="t-k">Unused</span>
             <span class="t-v" id="tUnusedVal">0%</span>
-            <span class="t-sub" id="tUnusedSub">NO SPARE QUOTA</span>
+            <span class="t-sub" id="tUnusedSub"></span>
           </div>
           <div class="t-cell click" onclick="switchView('swap')">
-            <span class="t-k">Exchange Credits</span>
+            <span class="t-k">Credits</span>
             <span class="t-v" id="tSwapVal">+$0.00</span>
-            <span class="t-sub" id="tSwapSub">0 NODES ONLINE</span>
-          </div>
-          <div class="t-cell">
-            <span class="t-k" id="tTurnsLbl">7D Model Turns</span>
-            <span class="t-v" id="tTurnsVal">0</span>
-            <span class="t-sub" id="tTurnsSub">CLAUDE / CODEX / ANTIGRAVITY</span>
+            <span class="t-sub" id="tSwapSub"></span>
           </div>
         </div>
 
         <div id="nudgeBar"></div>
 
         <div class="sec-bar">
-          <span class="sec-title">Detected AI Providers (<span id="subCount">0</span>)</span>
-          <button class="btn sm" onclick="openSubModal()">+ Add Provider</button>
+          <span class="sec-title">Providers (<span id="subCount">0</span>)</span>
+          <button class="btn sm" onclick="openSubModal()">+ Add</button>
         </div>
 
         <div class="matrix">
           <div class="m-head">
             <span>Provider</span>
-            <span>Session / Live Window</span>
-            <span>7-Day Rolling Quota</span>
-            <span>Action</span>
+            <span>5H</span>
+            <span>7D</span>
+            <span></span>
             <span></span>
           </div>
           <div id="liveMatrix"></div>
@@ -655,8 +650,8 @@
 
         <div class="chart-wrap">
           <div class="chart-top">
-            <span>Daily LLM Turns (Claude + Codex + Antigravity)</span>
-            <span id="chartPeakLbl">PEAK 0 / DAY</span>
+            <span id="tTurnsLbl">7D Activity</span>
+            <span id="chartPeakLbl"></span>
           </div>
           <div class="bars" id="dailyBars"></div>
           <div class="bar-labels" id="dailyLabels"></div>
@@ -1251,10 +1246,10 @@
         .sort((a, b) => Number(b.window_5h_pct) - Number(a.window_5h_pct))[0];
       if (active5h) {
         $('tSessionVal').textContent = `${active5h.window_5h_pct}%`;
-        $('tSessionSub').textContent = `${cleanName(active5h.name)} RESETS ${fmtMins(active5h.window_5h_remaining_min)}`;
+        $('tSessionSub').textContent = `${cleanName(active5h.name)} ${fmtMins(active5h.window_5h_remaining_min)}`;
       } else {
         $('tSessionVal').textContent = 'IDLE';
-        $('tSessionSub').textContent = 'NO ACTIVE 5H SESSION';
+        $('tSessionSub').textContent = '';
       }
 
       const spare = subs
@@ -1262,42 +1257,40 @@
         .sort((a, b) => Number(a.utilization_pct) - Number(b.utilization_pct))[0];
       if (spare) {
         const free = 100 - Math.round(spare.utilization_pct || 0);
-        $('tUnusedVal').textContent = `${free}% FREE`;
-        $('tUnusedSub').textContent = `${cleanName(spare.name)} AVAILABLE`;
+        $('tUnusedVal').textContent = `${free}%`;
+        $('tUnusedSub').textContent = cleanName(spare.name);
       } else {
-        $('tUnusedVal').textContent = '0% FREE';
-        $('tUnusedSub').textContent = 'ALL QUOTAS ACTIVE';
+        $('tUnusedVal').textContent = '0%';
+        $('tUnusedSub').textContent = '';
       }
 
       const sw = state.swap || { net_usd: 0, peers: [] };
       const netPrefix = sw.net_usd >= 0 ? '+$' : '-$';
       $('tSwapVal').textContent = netPrefix + numFmt2.format(Math.abs(Number(sw.net_usd || 0)));
       const pCount = (sw.peers || []).length;
-      $('tSwapSub').textContent = `${pCount} NODES ONLINE`;
-      $('navSwapPill').textContent = pCount > 0 ? `${pCount} LIVE` : 'POOL';
+      $('tSwapSub').textContent = sw.relay_connected ? 'MARKET ONLINE' : `${pCount} NODES`;
+      $('navSwapPill').textContent = sw.relay_connected ? 'LIVE' : 'POOL';
 
       const daysSlice = (state.scan.daily_14d || []).slice(-(activeRange === 7 ? 7 : 14));
       const turnsSum = daysSlice.reduce((a, d) => a + Number(d.requests || 0), 0);
-      $('tTurnsVal').textContent = fmtInt(turnsSum);
-      $('tTurnsLbl').textContent = `${activeRange}D Model Turns`;
+      if ($('tTurnsLbl')) $('tTurnsLbl').textContent = `${activeRange}D Activity (${fmtInt(turnsSum)})`;
 
       const limitHit = subs.find(s => s.utilization_pct >= 90);
       if (spare) {
         const free = 100 - Math.round(spare.utilization_pct || 0);
         const nm = cleanName(spare.name);
-        const alt = spare.provider === 'higgsfield' ? 'Claude or GPT' : 'Higgsfield, Runway, or GPT';
         $('nudgeBar').innerHTML = `
           <div class="nudge">
-            <div class="nudge-text">You have <b>${free}% unused on ${nm}</b> — need ${alt} credits instead?</div>
-            <button class="btn primary sm" onclick="jumpToOffer('${spare.provider}')">Convert in Exchange ↗</button>
+            <div class="nudge-text"><b>${nm}</b> ${free}% unused</div>
+            <a class="btn primary sm" href="http://127.0.0.1:4243/" target="_blank" rel="noreferrer">Sell on Market ↗</a>
           </div>
         `;
       } else if (limitHit) {
         const nm = cleanName(limitHit.name);
         $('nudgeBar').innerHTML = `
           <div class="nudge">
-            <div class="nudge-text"><b>${nm}</b> hit ${limitHit.utilization_pct}% limit — pull spare capacity from Exchange without upgrading.</div>
-            <button class="btn primary sm" onclick="jumpToSwapModel('${limitHit.provider}')">Get Credits ↗</button>
+            <div class="nudge-text"><b>${nm}</b> ${limitHit.utilization_pct}% limit</div>
+            <a class="btn primary sm" href="http://127.0.0.1:4243/" target="_blank" rel="noreferrer">Buy Credits ↗</a>
           </div>
         `;
       } else {

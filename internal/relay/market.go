@@ -46,6 +46,7 @@ type MarketOrder struct {
 	Maker         string  `json:"maker"`
 	Taker         string  `json:"taker,omitempty"`
 	ArtifactURL   string  `json:"artifact_url,omitempty"`
+	Signature     string  `json:"signature,omitempty"`
 	CreatedAtUnix int64   `json:"created_at_unix"`
 	UpdatedAtUnix int64   `json:"updated_at_unix"`
 	Source        string  `json:"source"`
@@ -60,6 +61,7 @@ type CreateOrderInput struct {
 	Prompt     string  `json:"prompt,omitempty"`
 	Params     string  `json:"params,omitempty"`
 	Trader     string  `json:"trader,omitempty"`
+	Signature  string  `json:"signature,omitempty"`
 }
 
 type OrderActionInput struct {
@@ -519,6 +521,7 @@ func (s *Server) CreateOrder(in CreateOrderInput) (MarketOrder, error) {
 		PriceCents:    price,
 		Status:        "open",
 		Maker:         trader,
+		Signature:     strings.TrimSpace(in.Signature),
 		CreatedAtUnix: now,
 		UpdatedAtUnix: now,
 		Source:        "web",
@@ -650,6 +653,56 @@ func (s *Server) HandleOrderAction(id, action string, in OrderActionInput) (Mark
 	return order, nil
 }
 
+func (s *Server) AccountSummary(trader string) map[string]any {
+	t := strings.ToLower(strings.TrimSpace(trader))
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	var earned, spent, locked float64
+	openCount := 0
+	tradeCount := 0
+
+	for _, tr := range s.trades {
+		makerMatch := strings.EqualFold(tr.Maker, t)
+		takerMatch := strings.EqualFold(tr.Taker, t)
+		if !makerMatch && !takerMatch {
+			continue
+		}
+		tradeCount++
+		if tr.Side == "sell" {
+			if makerMatch {
+				earned += tr.AmountUSD
+			} else {
+				spent += tr.AmountUSD
+			}
+		} else {
+			if takerMatch {
+				earned += tr.AmountUSD
+			} else {
+				spent += tr.AmountUSD
+			}
+		}
+	}
+	for _, o := range s.orders {
+		if (o.Status == "open" || o.Status == "claimed" || o.Status == "delivered") && strings.EqualFold(o.Maker, t) {
+			openCount++
+			if o.Side == "buy" {
+				locked += o.AmountUSD
+			}
+		}
+	}
+
+	return map[string]any{
+		"trader":       t,
+		"earned_usd":   round2m(earned),
+		"spent_usd":    round2m(spent),
+		"locked_usd":   round2m(locked),
+		"balance_usd":  round2m(earned - spent),
+		"open_orders":  openCount,
+		"trades_count": tradeCount,
+	}
+}
+
 func (s *Server) registerMarketRoutes(mux *http.ServeMux) {
 	mux.Handle("/logos/", http.FileServer(http.FS(logosFS)))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -662,6 +715,9 @@ func (s *Server) registerMarketRoutes(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("/api/markets", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, s.MarketsSnapshot())
+	})
+	mux.HandleFunc("/api/account", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, s.AccountSummary(r.URL.Query().Get("trader")))
 	})
 	mux.HandleFunc("/api/orders", func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {

@@ -6,18 +6,16 @@
   <title>UNBURN</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
+      --bg: #060608;
+      --surface: #0E0F13;
+      --line: #1E2029;
+      --line-strong: #2C303E;
+      --text: #F4F5F7;
+      --muted: #8B92A6;
       --accent: #FF6A00;
-      --bg: #09090B;
-      --surface: #0F0F12;
-      --line: #1F1F26;
-      --line-strong: #2E2E38;
-      --text: #F2F2F4;
-      --muted: #7C7C88;
-      --ok: #22C55E;
-      --crit: #EF4444;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -27,27 +25,34 @@
       padding: 12px;
       -webkit-font-smoothing: antialiased;
     }
-    .head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--line); margin-bottom: 10px; }
+    .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
     .brand { display: flex; align-items: center; gap: 7px; font-family: "Bricolage Grotesque", sans-serif; font-size: 15px; font-weight: 800; letter-spacing: -0.02em; }
-    .icon-btn { background: transparent; border: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 2px 5px; }
+    .icon-btn { background: transparent; border: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 2px 6px; }
     .icon-btn:hover { color: var(--text); }
-    .rows { border: 1px solid var(--line); background: var(--surface); margin-bottom: 10px; }
-    .row { padding: 9px 10px; border-bottom: 1px solid var(--line); cursor: pointer; }
-    .row:last-child { border-bottom: none; }
-    .row:hover { background: #141419; }
-    .r-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 5px; }
-    .r-name { font-family: "Bricolage Grotesque", sans-serif; font-size: 13px; font-weight: 700; }
-    .r-pct { font-size: 11px; font-weight: 600; }
-    .r-pct.ok { color: var(--ok); }
-    .r-pct.warn { color: var(--accent); }
-    .r-pct.crit { color: var(--crit); }
-    .r-sub { font-size: 9.5px; color: var(--muted); margin-bottom: 5px; text-transform: uppercase; }
-    .track { height: 3.5px; background: #1D1D24; overflow: hidden; }
-    .fill { height: 100%; background: var(--ok); }
-    .fill.warn { background: var(--accent); }
-    .fill.crit { background: var(--crit); }
+
+    .rows { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+    .row {
+      background: var(--c-bg, var(--surface));
+      color: var(--c-ink, var(--text));
+      padding: 11px 12px;
+      cursor: pointer;
+    }
+    .row.b-claude { --c-bg: #D97757; --c-ink: #FFFFFF; --c-track: rgba(0,0,0,0.22); --c-fill: #FFFFFF; --c-lf: brightness(0) invert(1); }
+    .row.b-openai { --c-bg: #10A37F; --c-ink: #FFFFFF; --c-track: rgba(0,0,0,0.22); --c-fill: #FFFFFF; --c-lf: brightness(0) invert(1); }
+    .row.b-higgsfield { --c-bg: #D4FF00; --c-ink: #08090B; --c-track: rgba(0,0,0,0.16); --c-fill: #08090B; --c-lf: none; }
+    .row.b-antigravity { --c-bg: #171A24; --c-ink: #F4F5F7; --c-track: rgba(255,255,255,0.12); --c-fill: #3B82F6; --c-lf: none; border: 1px solid #2A3145; }
+    .row.b-runway { --c-bg: #F3F4F6; --c-ink: #09090B; --c-track: rgba(0,0,0,0.14); --c-fill: #09090B; --c-lf: brightness(0); }
+
+    .r-top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .r-logo { width: 18px; height: 18px; object-fit: contain; filter: var(--c-lf, none); flex-shrink: 0; }
+    .r-name { font-family: "Bricolage Grotesque", sans-serif; font-size: 14px; font-weight: 800; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .r-meta { font-size: 10px; opacity: 0.78; margin-right: 4px; }
+    .r-pct { font-size: 13px; font-weight: 700; }
+    .track { height: 4px; background: var(--c-track, #242630); overflow: hidden; }
+    .fill { height: 100%; background: var(--c-fill, #22C55E); }
+
     .cta-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-    .cta { background: var(--accent); border: none; color: #050505; padding: 9px; font-family: inherit; font-size: 10.5px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer; }
+    .cta { background: var(--accent); border: none; color: #050505; padding: 9px; font-family: inherit; font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer; }
     .cta.sec { background: var(--surface); border: 1px solid var(--line-strong); color: var(--text); }
   </style>
 </head>
@@ -64,27 +69,34 @@
   </div>
   <div class="rows" id="subs"></div>
   <div class="cta-row">
-    <button class="cta" onclick="openSwap()">EXCHANGE ↗</button>
-    <button class="cta sec" onclick="openFull()">QUOTAS</button>
+    <button class="cta" onclick="openMarket()">MARKET ↗</button>
+    <button class="cta sec" onclick="openFull()">OPEN</button>
   </div>
   <script>
     const $ = id => document.getElementById(id);
-    function sev(p) { return p >= 85 ? 'crit' : p >= 60 ? 'warn' : 'ok'; }
+    const LOGOS = {
+      claude: '/logos/claude.svg',
+      openai: '/logos/openai.svg',
+      antigravity: '/logos/antigravity.png',
+      higgsfield: '/logos/higgsfield.png',
+      runway: '/logos/runway.svg',
+      kling: '/logos/kling.svg',
+      suno: '/logos/suno.svg',
+      gemini: '/logos/gemini.svg'
+    };
     function fmtM(m) { const h = Math.floor(m / 60), r = m % 60; return h > 0 ? `${h}H ${r}M` : `${r}M`; }
     function render(d) {
       const subs = d.subscriptions || [];
-      $('subs').innerHTML = subs.slice(0, 5).map(s => {
+      $('subs').innerHTML = subs.slice(0, 4).map(s => {
         const p = Math.max(0, Math.min(100, Math.round(s.utilization_pct || 0)));
+        const prov = (s.provider || '').toLowerCase();
         const name = String(s.name || 'PLAN').replace(/\s*\(\$\d+\)/, '').trim();
-        const sv = sev(p);
-        let sub = `7D QUOTA | ${100 - p}% FREE`;
-        if (s.window_5h_pct != null && s.window_5h_remaining_min != null) {
-          sub = `5H ${s.window_5h_pct}% | RESETS ${fmtM(s.window_5h_remaining_min)}`;
-        } else if (p >= 90) {
-          sub = `LIMIT HIT | RESETS ${s.days_until_renewal}D`;
-        }
-        return `<div class="row" onclick="openFull()"><div class="r-top"><span class="r-name">${name}</span><span class="r-pct ${sv}">${p}%</span></div><div class="r-sub">${sub}</div><div class="track"><div class="fill ${sv}" style="width:${p}%"></div></div></div>`;
-      }).join('') || `<div style="padding:14px;text-align:center;color:var(--muted);font-size:10.5px">NO PROVIDERS DETECTED</div>`;
+        const logo = LOGOS[prov] ? `<img class="r-logo" src="${LOGOS[prov]}" alt="" />` : '';
+        const meta = (s.window_5h_pct != null && s.window_5h_remaining_min != null)
+          ? `5H ${s.window_5h_pct}% (${fmtM(s.window_5h_remaining_min)})`
+          : '';
+        return `<div class="row b-${prov}" onclick="openFull()"><div class="r-top">${logo}<span class="r-name">${name}</span><span class="r-meta">${meta}</span><span class="r-pct">${p}%</span></div><div class="track"><div class="fill" style="width:${p}%"></div></div></div>`;
+      }).join('') || `<div style="padding:14px;text-align:center;color:var(--muted);font-size:10.5px">EMPTY</div>`;
     }
     async function load() {
       const r = await fetch('/api/overview');
@@ -95,7 +107,7 @@
       load();
     }
     function openFull() { window.open('/', '_blank'); }
-    function openSwap() { window.open('/#swap', '_blank'); }
+    function openMarket() { window.open('http://127.0.0.1:4243/', '_blank'); }
     load();
     const es = new EventSource('/api/events');
     es.onmessage = ev => { try { render(JSON.parse(ev.data)); } catch {} };
