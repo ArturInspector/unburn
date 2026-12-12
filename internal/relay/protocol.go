@@ -15,6 +15,7 @@ type NodeListing struct {
 
 type JobRecord struct {
 	ID            string          `json:"id"`
+	Version       int             `json:"version"`
 	UpdatedAtUnix int64           `json:"updated_at_unix"`
 	Data          json.RawMessage `json:"data"`
 }

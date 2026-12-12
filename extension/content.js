@@ -1,12 +1,3 @@
-/**
- * Unburn Read-Only Page Adapter (Manifest V3 Content Script)
- *
- * Privacy guarantee:
- *  - NEVER reads prompts, chat messages, passwords, or auth cookies.
- *  - Only inspects compact header/badge/billing UI counters (plan tier, credits, renewal date)
- *    on the currently open AI website tab and sends them strictly to your local extension/daemon.
- */
-
 (() => {
   const host = location.hostname.replace(/^www\./, "").toLowerCase();
 
@@ -45,12 +36,10 @@
     const candidates = document.querySelectorAll(
       "header button, header a, header span, nav button, nav span, aside span, [class*='credit'], [class*='Credit'], [class*='balance'], [class*='quota'], [data-testid*='credit']"
     );
-
     const patterns = [
       /(\d[\d,.]*\s*[kKmM]?)\s*(?:\/\s*(\d[\d,.]*\s*[kKmM]?)\s*)?(?:credits?|cr\b|fast\s*hrs?|fast\s*hours?|tokens?\s*left|chars?\s*left|characters?\s*remaining)/i,
       /(?:credits?|balance|remaining)\s*[:\-]?\s*(\d[\d,.]*\s*[kKmM]?)/i,
     ];
-
     for (const el of candidates) {
       const txt = (el.innerText || el.textContent || "").trim();
       if (!txt || txt.length > 72) continue;
@@ -73,15 +62,12 @@
       "header span, header a, header button, nav span, nav a, aside span, [class*='badge' i], [class*='plan' i], [class*='tier' i], [data-testid*='plan' i]"
     );
     const tierRe = /\b(max\s*20x|max\s*5x|max|ultra|pro|plus|creator|standard|team|enterprise|free\s*plan|free)\b/i;
-
     for (const el of candidates) {
       const txt = (el.innerText || el.textContent || "").trim();
       if (!txt || txt.length > 40) continue;
-      if (/upgrade\s+to/i.test(txt)) continue; // Ignore upsell CTA buttons
+      if (/upgrade\s+to/i.test(txt)) continue;
       const m = txt.match(tierRe);
-      if (m) {
-        return m[1].trim();
-      }
+      if (m) return m[1].trim();
     }
     return "";
   }
@@ -111,6 +97,46 @@
     return { renewalDay, monthlyUsd, snippet: text.slice(0, 1200) };
   }
 
+  function fillPromptInput(promptText) {
+    const selectors = [
+      "textarea[placeholder*='prompt' i]",
+      "textarea[placeholder*='describe' i]",
+      "textarea:not([readonly]):not([disabled])",
+      "[contenteditable='true'][role='textbox']",
+      "[contenteditable='true']",
+    ];
+    for (const sel of selectors) {
+      const nodes = document.querySelectorAll(sel);
+      for (const el of nodes) {
+        const rect = el.getBoundingClientRect();
+        if (rect.width < 120 || rect.height < 24) continue;
+        el.focus();
+        if (el.tagName === "TEXTAREA" || el.tagName === "INPUT") {
+          const proto = el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+          const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
+          if (setter) setter.call(el, promptText);
+          else el.value = promptText;
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+          el.dispatchEvent(new Event("change", { bubbles: true }));
+        } else {
+          el.textContent = promptText;
+          el.dispatchEvent(new InputEvent("input", { bubbles: true, data: promptText }));
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+
+  chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+    if (msg && msg.type === "UNBURN_FILL_PROMPT" && typeof msg.prompt === "string") {
+      const ok = fillPromptInput(msg.prompt);
+      sendResponse({ ok });
+      return true;
+    }
+    return false;
+  });
+
   function reportSnapshot() {
     const credits = detectVisibleCredits();
     const plan = detectPlanBadge();
@@ -131,7 +157,6 @@
     });
   }
 
-  // Initial scan after SPA hydration + periodic lightweight refresh while tab stays open
   setTimeout(reportSnapshot, 2200);
   setInterval(() => {
     if (document.visibilityState === "visible") reportSnapshot();

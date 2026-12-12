@@ -157,6 +157,8 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .btn:hover { background: var(--elevated); border-color: #444452; }
     .btn.primary { background: var(--accent); border-color: var(--accent); color: #050505; }
@@ -266,7 +268,79 @@
     }
     .m-row:last-child { border-bottom: none; }
     .m-row:hover { background: #121216; }
-    .m-row > .btn { width: 100%; justify-content: center; text-align: center; }
+    .m-row .btn { width: 100%; justify-content: center; text-align: center; }
+
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border: 1px solid var(--line-strong);
+      background: #070709;
+      margin-bottom: 16px;
+    }
+    .mode-tab {
+      border: none;
+      border-right: 1px solid var(--line);
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 11px 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      white-space: nowrap;
+    }
+    .mode-tab .badge { white-space: nowrap; flex-shrink: 0; }
+    .mode-tab:last-child { border-right: none; }
+    .mode-tab:hover { color: var(--text); background: var(--surface); }
+    .mode-tab.active {
+      color: var(--text);
+      background: var(--elevated);
+      box-shadow: inset 0 -2px 0 var(--accent);
+    }
+    .job-row {
+      display: grid;
+      grid-template-columns: 108px minmax(260px, 1fr) 82px 84px 136px;
+      align-items: center;
+      gap: 12px;
+      padding: 13px 14px;
+      border-bottom: 1px solid var(--line);
+    }
+    .job-row:last-child { border-bottom: none; }
+    .job-row:hover { background: #121216; }
+    .job-head {
+      display: grid;
+      grid-template-columns: 108px minmax(260px, 1fr) 82px 84px 136px;
+      gap: 12px;
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--line);
+      background: #0B0B0E;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--dim);
+    }
+    .job-head span:last-child { text-align: right; }
+    .job-prompt {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .deliver-inline { display: flex; gap: 6px; margin-top: 8px; }
+    .deliver-inline input { padding: 5px 8px; font-size: 11px; }
 
     .prov { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .mono-mark {
@@ -592,9 +666,9 @@
         <div class="page-head">
           <h1 class="page-title">Credit Exchange</h1>
           <div class="head-actions">
-            <button class="btn" onclick="scanEnvKeys()">Scan API Keys</button>
-            <button class="btn" onclick="exportSettlement()">Export Clearing Proof</button>
-            <button class="btn primary" onclick="openPeerModal()">+ Connect Node</button>
+            <button class="btn" onclick="openOfferModal()">+ List API</button>
+            <button class="btn" onclick="openPeerModal()">+ Connect Node</button>
+            <button class="btn primary" onclick="openJobModal()">+ Post Creative Job</button>
           </div>
         </div>
 
@@ -602,7 +676,7 @@
           <div class="t-cell">
             <span class="t-k">Credits Earned</span>
             <span class="t-v accent" id="swEarned">$0.0000</span>
-            <span class="t-sub">RECEIVABLE BALANCE</span>
+            <span class="t-sub">OPENAI / CLAUDE READY</span>
           </div>
           <div class="t-cell">
             <span class="t-k">Matched 0% Fee</span>
@@ -615,77 +689,127 @@
             <span class="t-sub">CURRENT POSITION</span>
           </div>
           <div class="t-cell">
-            <span class="t-k">Pending Batches</span>
-            <span class="t-v" id="swVouchers">0</span>
-            <span class="t-sub">READY TO SETTLE</span>
+            <span class="t-k">Open Market Jobs</span>
+            <span class="t-v" id="swOpenJobs">0</span>
+            <span class="t-sub" id="swVouchersSub">0 BATCHES PENDING</span>
           </div>
         </div>
 
-        <div class="panel">
-          <div class="sec-bar" style="margin-top:0">
-            <span class="sec-title">Route Request Via Exchange (/v1/chat/completions)</span>
-            <span class="mono" id="swRouteMeta" style="color:var(--muted)">Instant clearing | Keys stay local</span>
-          </div>
-          <div style="display:grid;grid-template-columns:190px 1fr auto;gap:8px;margin-bottom:10px">
-            <select id="swModel">
-              <option value="claude-sonnet-4">claude-sonnet-4</option>
-              <option value="gpt-4o">gpt-4o</option>
-              <option value="gemini-2.5-pro">gemini-2.5-pro</option>
-              <option value="demo/claude-sonnet">demo/claude-sonnet (0 cost)</option>
-            </select>
-            <input id="swPrompt" placeholder="Route a request using exchange credits..." value="Say hi in 5 words." />
-            <button class="btn primary" onclick="runSwapTest()">Run Request</button>
-          </div>
-          <pre id="swOut" class="mono" style="display:none;background:#070709;border:1px solid var(--line);padding:10px;white-space:pre-wrap;max-height:160px;overflow:auto"></pre>
+        <div class="mode-tabs">
+          <button class="mode-tab active" id="exTabMarket" onclick="setExchangeMode('market')">
+            <span>Credit Market (Creative)</span>
+            <span class="badge warn" id="exMarketCount">0 OPEN</span>
+          </button>
+          <button class="mode-tab" id="exTabApi" onclick="setExchangeMode('api')">
+            <span>Instant API Router (/v1)</span>
+            <span class="badge" id="exNodesCount">0 NODES</span>
+          </button>
         </div>
 
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
-          <div class="panel" style="margin-bottom:0">
+        <div id="exPanelMarket">
+          <div class="nudge" style="margin-bottom:14px">
+            <div class="nudge-text">Have expiring <b>Higgsfield, Runway, Kling, or Suno</b> credits? Claim a job, render it in your own browser tab, and earn instant <b>OpenAI / Claude</b> Exchange credits with zero collateral.</div>
+            <button class="btn primary sm" onclick="openJobModal()">+ Post Job</button>
+          </div>
+
+          <div class="matrix" style="margin-bottom:16px">
+            <div class="job-head">
+              <span>Provider</span>
+              <span>Creative Job Intent</span>
+              <span>Payout</span>
+              <span>Status</span>
+              <span>Action</span>
+            </div>
+            <div id="jobBoardList"></div>
+          </div>
+
+          <div class="panel">
+            <div class="kv-row">
+              <span class="k">Exchange Network Relay</span>
+              <div style="display:flex;gap:6px;align-items:center">
+                <span class="badge" id="swRelayBadgeMarket">OFFLINE</span>
+                <input id="swRelayUrlMarket" placeholder="ws://127.0.0.1:4243/ws" style="width:220px;padding:5px 8px;font-size:11px" />
+                <button class="btn sm" onclick="connectRelayFrom('swRelayUrlMarket')">Connect</button>
+              </div>
+            </div>
+            <div class="kv-row">
+              <span class="k">Clearing Flow</span>
+              <span class="mono" style="color:var(--muted)">1. Claim job | 2. Render in tab | 3. Submit URL | 4. Instant signed credit</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="exPanelApi" style="display:none">
+          <div class="panel">
             <div class="sec-bar" style="margin-top:0">
-              <span class="sec-title">Your Unused Supply</span>
-              <button class="btn sm" onclick="openOfferModal()">+ List Unused</button>
+              <span class="sec-title">Route Request Via Exchange (/v1/chat/completions)</span>
+              <div style="display:flex;gap:8px;align-items:center">
+                <span class="mono" id="swRouteMeta" style="color:var(--muted)">Instant clearing | Keys stay local</span>
+                <button class="btn sm" onclick="scanEnvKeys()">Scan Env Keys</button>
+                <button class="btn sm" onclick="exportSettlement()">Export Clearing Proof</button>
+              </div>
             </div>
-            <div id="swOffers"></div>
+            <div style="display:grid;grid-template-columns:190px 1fr auto;gap:8px;margin-bottom:10px">
+              <select id="swModel">
+                <option value="claude-sonnet-4">claude-sonnet-4</option>
+                <option value="gpt-4o">gpt-4o</option>
+                <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+                <option value="demo/claude-sonnet">demo/claude-sonnet (0 cost)</option>
+              </select>
+              <input id="swPrompt" placeholder="Route a request using exchange credits..." value="Say hi in 5 words." />
+              <button class="btn primary" onclick="runSwapTest()">Run Request</button>
+            </div>
+            <pre id="swOut" class="mono" style="display:none;background:#070709;border:1px solid var(--line);padding:10px;white-space:pre-wrap;max-height:160px;overflow:auto"></pre>
           </div>
-          <div class="panel" style="margin-bottom:0">
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+            <div class="panel" style="margin-bottom:0">
+              <div class="sec-bar" style="margin-top:0">
+                <span class="sec-title">Your Unused Supply</span>
+                <button class="btn sm" onclick="openOfferModal()">+ List Unused</button>
+              </div>
+              <div id="swOffers"></div>
+            </div>
+            <div class="panel" style="margin-bottom:0">
+              <div class="sec-bar" style="margin-top:0">
+                <span class="sec-title">Available Liquidity</span>
+              </div>
+              <div id="swPeers"></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="kv-row">
+              <span class="k">Exchange Network Relay</span>
+              <div style="display:flex;gap:6px;align-items:center">
+                <span class="badge" id="swRelayBadge">OFFLINE</span>
+                <input id="swRelayUrl" placeholder="ws://127.0.0.1:4243/ws" style="width:220px;padding:5px 8px;font-size:11px" />
+                <button class="btn sm" onclick="connectRelayFrom('swRelayUrl')">Connect</button>
+              </div>
+            </div>
+            <div class="kv-row">
+              <span class="k">Clearing Mode</span>
+              <select id="swTrustMode" onchange="setTrustMode(this.value)" style="width:auto;padding:5px 9px;font-size:11px">
+                <option value="mutual_credit">TEAM / FRIENDS (MUTUAL CREDIT)</option>
+                <option value="trustless">OPEN EXCHANGE (VERIFIED DEPOSIT)</option>
+              </select>
+            </div>
+            <div class="kv-row">
+              <span class="k">Settlement Account ID</span>
+              <span class="mono" id="swAddr">0x...</span>
+            </div>
+            <div class="kv-row">
+              <span class="k">Clearing Engine</span>
+              <span class="mono" id="swVault">UnburnVault (8453)</span>
+            </div>
+          </div>
+
+          <div class="panel">
             <div class="sec-bar" style="margin-top:0">
-              <span class="sec-title">Available Liquidity</span>
+              <span class="sec-title">Exchange Ledger</span>
             </div>
-            <div id="swPeers"></div>
+            <div id="swLedger"></div>
           </div>
-        </div>
-
-        <div class="panel">
-          <div class="kv-row">
-            <span class="k">Exchange Network Relay</span>
-            <div style="display:flex;gap:6px;align-items:center">
-              <span class="badge" id="swRelayBadge">OFFLINE</span>
-              <input id="swRelayUrl" placeholder="ws://127.0.0.1:4243/ws" style="width:220px;padding:5px 8px;font-size:11px" />
-              <button class="btn sm" onclick="connectRelay()">Connect</button>
-            </div>
-          </div>
-          <div class="kv-row">
-            <span class="k">Clearing Mode</span>
-            <select id="swTrustMode" onchange="setTrustMode(this.value)" style="width:auto;padding:5px 9px;font-size:11px">
-              <option value="mutual_credit">TEAM / FRIENDS (MUTUAL CREDIT)</option>
-              <option value="trustless">OPEN EXCHANGE (VERIFIED DEPOSIT)</option>
-            </select>
-          </div>
-          <div class="kv-row">
-            <span class="k">Settlement Account ID</span>
-            <span class="mono" id="swAddr">0x...</span>
-          </div>
-          <div class="kv-row">
-            <span class="k">Clearing Engine</span>
-            <span class="mono" id="swVault">UnburnVault (8453)</span>
-          </div>
-        </div>
-
-        <div class="panel">
-          <div class="sec-bar" style="margin-top:0">
-            <span class="sec-title">Exchange Ledger</span>
-          </div>
-          <div id="swLedger"></div>
         </div>
       </section>
 
@@ -843,14 +967,60 @@
     </div>
   </div>
 
+  <div class="modal-bg" id="jobModal" onclick="if(event.target===this)closeJobModal()">
+    <div class="modal">
+      <h3>Post Creative Credit Job</h3>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="field">
+          <label>Target Platform</label>
+          <select id="jobProv">
+            <option value="higgsfield">Higgsfield (Video)</option>
+            <option value="runway">Runway (Gen-4 Video)</option>
+            <option value="kling">Kling AI (Video)</option>
+            <option value="midjourney">Midjourney (Image)</option>
+            <option value="suno">Suno (Audio)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Payout (Exchange Credits $)</label>
+          <input id="jobPayout" type="number" step="0.10" min="0.05" max="100" value="1.20" />
+        </div>
+      </div>
+      <div class="field">
+        <label>Short Title</label>
+        <input id="jobTitle" placeholder="5s cinematic product shot" />
+      </div>
+      <div class="field">
+        <label>Generation Prompt</label>
+        <input id="jobPrompt" placeholder="Describe the exact shot, camera motion, style..." />
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 120px;gap:10px">
+        <div class="field">
+          <label>Parameters (optional)</label>
+          <input id="jobParams" placeholder="5s 16:9 1080p" />
+        </div>
+        <div class="field">
+          <label>TTL (min)</label>
+          <input id="jobTTL" type="number" min="10" max="1440" value="60" />
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" onclick="closeJobModal()">Cancel</button>
+        <button class="btn primary" onclick="createJob()">Post to Market</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
     const numFmt2 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const numFmt0 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
     let state = null;
+    let jobsState = [];
     let openMenuId = null;
     let editingSubId = null;
     let activeRange = 7;
+    let exchangeMode = 'market';
 
     const $ = id => document.getElementById(id);
     const fmtUSD = n => '$' + numFmt2.format(Number(n || 0));
@@ -883,8 +1053,17 @@
       closeMenus();
     }
 
+    function setExchangeMode(mode) {
+      exchangeMode = mode === 'api' ? 'api' : 'market';
+      $('exTabMarket').classList.toggle('active', exchangeMode === 'market');
+      $('exTabApi').classList.toggle('active', exchangeMode === 'api');
+      $('exPanelMarket').style.display = exchangeMode === 'market' ? 'block' : 'none';
+      $('exPanelApi').style.display = exchangeMode === 'api' ? 'block' : 'none';
+    }
+
     function jumpToSwapModel(provider) {
       switchView('swap');
+      setExchangeMode('api');
       const map = { openai: 'gpt-4o', claude: 'claude-sonnet-4', gemini: 'gemini-2.5-pro', antigravity: 'gemini-2.5-pro' };
       if (map[provider]) $('swModel').value = map[provider];
       $('swPrompt').focus();
@@ -892,6 +1071,11 @@
 
     function jumpToOffer(provider) {
       switchView('swap');
+      if (provider === 'higgsfield' || provider === 'runway') {
+        setExchangeMode('market');
+        return;
+      }
+      setExchangeMode('api');
       const map = { claude: 'anthropic', openai: 'openai', gemini: 'gemini', antigravity: 'gemini' };
       if (map[provider]) $('offerProv').value = map[provider];
       openOfferModal();
@@ -1115,14 +1299,23 @@
         $('swEarned').textContent = '$' + Number(sw.earned_usd || 0).toFixed(4);
         $('swNetted').textContent = '$' + Number(sw.netted_off_chain_usd || 0).toFixed(4);
         $('swNet').textContent = (sw.net_usd >= 0 ? '+$' : '-$') + Math.abs(Number(sw.net_usd || 0)).toFixed(4);
-        $('swVouchers').textContent = sw.unsettled_vouchers_count || 0;
+        const openJobs = sw.open_jobs_count || 0;
+        if ($('swOpenJobs')) $('swOpenJobs').textContent = openJobs;
+        if ($('swVouchersSub')) $('swVouchersSub').textContent = `${sw.unsettled_vouchers_count || 0} BATCHES PENDING`;
+        if ($('exMarketCount')) $('exMarketCount').textContent = `${openJobs} OPEN`;
+        if ($('exNodesCount')) $('exNodesCount').textContent = `${(sw.peers || []).length} NODES`;
         $('swAddr').textContent = sw.address || '0x...';
         $('swVault').textContent = `UnburnVault (${sw.vault_address}) | Chain ${sw.chain_id}`;
         if ($('swTrustMode')) $('swTrustMode').value = sw.trust_mode || 'mutual_credit';
         if ($('swRelayUrl') && document.activeElement !== $('swRelayUrl')) $('swRelayUrl').value = sw.relay_url || '';
+        if ($('swRelayUrlMarket') && document.activeElement !== $('swRelayUrlMarket')) $('swRelayUrlMarket').value = sw.relay_url || '';
         if ($('swRelayBadge')) {
           $('swRelayBadge').className = 'badge ' + (sw.relay_connected ? 'ok' : '');
           $('swRelayBadge').textContent = sw.relay_connected ? 'ONLINE' : 'OFFLINE';
+        }
+        if ($('swRelayBadgeMarket')) {
+          $('swRelayBadgeMarket').className = 'badge ' + (sw.relay_connected ? 'ok' : '');
+          $('swRelayBadgeMarket').textContent = sw.relay_connected ? 'ONLINE' : 'OFFLINE';
         }
 
         $('swOffers').innerHTML = (sw.offers && sw.offers.length) ? sw.offers.map(o => `
@@ -1230,6 +1423,130 @@
     function closeOfferModal() { $('offerModal').classList.remove('open'); }
     function openPeerModal() { $('peerModal').classList.add('open'); }
     function closePeerModal() { $('peerModal').classList.remove('open'); }
+    function openJobModal() { $('jobModal').classList.add('open'); }
+    function closeJobModal() { $('jobModal').classList.remove('open'); }
+
+    function escHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function renderJobs() {
+      const el = $('jobBoardList');
+      if (!el) return;
+      if (!jobsState || !jobsState.length) {
+        el.innerHTML = `<div style="padding:20px 14px;display:flex;justify-content:space-between;align-items:center"><span class="mono" style="color:var(--muted)">No active creative jobs on the board yet. Post a Higgsfield/Runway request or connect to an Exchange Relay.</span><button class="btn primary sm" onclick="openJobModal()">+ Post First Job</button></div>`;
+        return;
+      }
+      el.innerHTML = jobsState.map(j => {
+        const badgeCls = j.status === 'released' ? 'ok' : (j.status === 'open' || j.status === 'delivered' ? 'warn' : '');
+        const pTag = (j.provider || 'job').toUpperCase();
+        const roleTag = j.local_role === 'requester' ? 'YOUR ORDER' : (j.local_role === 'provider' ? 'CLAIMED BY YOU' : 'MARKET');
+        let actHtml = `<span class="mono" style="color:var(--dim)">${escHtml(roleTag)}</span>`;
+        if (j.status === 'open' && j.local_role === 'market') {
+          actHtml = `<button class="btn primary sm" onclick="claimJob('${j.id}')">Claim Job</button>`;
+        } else if (j.status === 'open' && j.local_role === 'requester') {
+          actHtml = `<button class="btn danger sm" onclick="cancelJob('${j.id}')">Cancel Order</button>`;
+        } else if (j.status === 'claimed' && j.local_role === 'provider') {
+          actHtml = `
+            <div style="display:flex;flex-direction:column;gap:5px;width:100%">
+              <input id="delUrl-${j.id}" placeholder="https://... render URL" style="padding:4px 7px;font-size:10.5px" />
+              <button class="btn primary sm" onclick="deliverJob('${j.id}')">Submit Render</button>
+            </div>
+          `;
+        } else if (j.status === 'delivered' && j.local_role === 'requester') {
+          actHtml = `
+            <div style="display:flex;gap:6px;width:100%">
+              <a class="btn sm" href="${escHtml(j.artifact_url)}" target="_blank" rel="noreferrer">View</a>
+              <button class="btn primary sm" onclick="releaseJob('${j.id}')">Approve &amp; Pay</button>
+            </div>
+          `;
+        } else if (j.status === 'released' && j.artifact_url) {
+          actHtml = `<a class="btn sm" href="${escHtml(j.artifact_url)}" target="_blank" rel="noreferrer">Artifact ↗</a>`;
+        }
+        return `
+          <div class="job-row">
+            <div>
+              <span class="badge ${j.provider === 'higgsfield' ? 'warn' : ''}">${escHtml(pTag)}</span>
+              <div class="mono" style="font-size:9.5px;color:var(--dim);margin-top:4px">${escHtml(roleTag)}</div>
+            </div>
+            <div style="min-width:0">
+              <div class="prov-name">${escHtml(j.title)}</div>
+              <div class="job-prompt" title="${escHtml(j.prompt)}">${escHtml(j.prompt)}${j.params ? ' | ' + escHtml(j.params) : ''}</div>
+            </div>
+            <div class="mono" style="font-weight:600;color:var(--ok)">+$${Number(j.payout_usd || 0).toFixed(2)}</div>
+            <div><span class="badge ${badgeCls}">${escHtml(j.status)}</span></div>
+            <div style="display:flex;justify-content:flex-end">${actHtml}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function refreshJobs() {
+      try {
+        const r = await fetch('/api/exchange/jobs');
+        if (r.ok) {
+          const d = await r.json();
+          jobsState = d.jobs || [];
+          renderJobs();
+        }
+      } catch {}
+    }
+
+    async function createJob() {
+      const r = await fetch('/api/exchange/jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          provider: $('jobProv').value,
+          payout_usd: Number($('jobPayout').value || 1.2),
+          title: $('jobTitle').value,
+          prompt: $('jobPrompt').value,
+          params: $('jobParams').value,
+          ttl_min: Number($('jobTTL').value || 60)
+        })
+      });
+      if (!r.ok) {
+        const err = await r.json();
+        alert(err.error || 'Failed to post job');
+        return;
+      }
+      $('jobTitle').value = '';
+      $('jobPrompt').value = '';
+      $('jobParams').value = '';
+      closeJobModal();
+      setExchangeMode('market');
+      await refresh();
+    }
+
+    async function claimJob(id) {
+      const r = await fetch(`/api/exchange/jobs/${encodeURIComponent(id)}/claim`, { method: 'POST' });
+      if (!r.ok) { const e = await r.json(); alert(e.error || 'Claim failed'); }
+      await refresh();
+    }
+
+    async function deliverJob(id) {
+      const urlEl = $('delUrl-' + id);
+      const artUrl = urlEl ? urlEl.value.trim() : '';
+      const r = await fetch(`/api/exchange/jobs/${encodeURIComponent(id)}/deliver`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ artifact_url: artUrl })
+      });
+      if (!r.ok) { const e = await r.json(); alert(e.error || 'Delivery failed'); }
+      await refresh();
+    }
+
+    async function releaseJob(id) {
+      const r = await fetch(`/api/exchange/jobs/${encodeURIComponent(id)}/release`, { method: 'POST' });
+      if (!r.ok) { const e = await r.json(); alert(e.error || 'Release failed'); }
+      await refresh();
+    }
+
+    async function cancelJob(id) {
+      const r = await fetch(`/api/exchange/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
+      if (!r.ok) { const e = await r.json(); alert(e.error || 'Cancel failed'); }
+      await refresh();
+    }
 
     function applyPreset() {
       const id = $('presetSelect').value;
@@ -1301,11 +1618,12 @@
       refresh();
     }
 
-    async function connectRelay() {
+    async function connectRelayFrom(inputId) {
+      const el = $(inputId) || $('swRelayUrl');
       const r = await fetch('/api/swap/relay', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ relay_url: $('swRelayUrl').value })
+        body: JSON.stringify({ relay_url: el ? el.value : '' })
       });
       if (!r.ok) {
         const err = await r.json();
@@ -1418,13 +1736,14 @@
       const res = await fetch('/api/overview');
       state = await res.json();
       render();
+      await refreshJobs();
     }
 
     function connectSSE() {
       try {
         const es = new EventSource('/api/events');
         es.onmessage = ev => {
-          try { state = JSON.parse(ev.data); render(); } catch {}
+          try { state = JSON.parse(ev.data); render(); refreshJobs(); } catch {}
         };
       } catch {}
     }

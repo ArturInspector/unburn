@@ -188,6 +188,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 			}
 			var meta struct {
 				ID            string `json:"id"`
+				Version       int    `json:"version"`
 				UpdatedAtUnix int64  `json:"updated_at_unix"`
 			}
 			if json.Unmarshal(f.Payload, &meta) != nil || strings.TrimSpace(meta.ID) == "" {
@@ -198,11 +199,12 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 			}
 			s.mu.Lock()
 			prev, exists := s.jobs[meta.ID]
-			if !exists || meta.UpdatedAtUnix >= prev.UpdatedAtUnix {
+			if !exists || meta.Version > prev.Version || (meta.Version == prev.Version && meta.UpdatedAtUnix >= prev.UpdatedAtUnix) {
 				copied := make(json.RawMessage, len(f.Payload))
 				copy(copied, f.Payload)
 				s.jobs[meta.ID] = JobRecord{
 					ID:            meta.ID,
+					Version:       meta.Version,
 					UpdatedAtUnix: meta.UpdatedAtUnix,
 					Data:          copied,
 				}

@@ -6,18 +6,24 @@
   <style>
     :root {
       --accent: #FF6A00;
-      --bg: #050505;
-      --surface: #141417;
-      --elevated: #1E1E23;
-      --border: #2A2A31;
-      --text: #F5F5F5;
-      --muted: #8A8A94;
+      --bg: #09090B;
+      --surface: #0F0F12;
+      --elevated: #16161B;
+      --line: #1F1F26;
+      --line-strong: #2E2E38;
+      --text: #F2F2F4;
+      --muted: #8E8E9E;
+      --dim: #6A6A7A;
+      --ok: #22C55E;
+      --crit: #EF4444;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      width: 292px;
-      padding: 15px;
-      font-family: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      width: 318px;
+      padding: 12px;
+      font-family: var(--sans);
       background: var(--bg);
       color: var(--text);
       -webkit-font-smoothing: antialiased;
@@ -26,158 +32,179 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 10px;
     }
     .brand {
       display: flex;
       align-items: center;
       gap: 7px;
-      font-size: 14px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
     }
-    .head-r { display: flex; align-items: center; gap: 9px; }
-    .dot { width: 6px; height: 6px; border-radius: 50%; background: #52525b; }
-    .dot.on { background: var(--accent); }
+    .head-r { display: flex; align-items: center; gap: 8px; }
+    .dot { width: 6px; height: 6px; background: #4E4E58; }
+    .dot.on { background: var(--ok); }
     .icon-btn {
-      background: transparent;
-      border: none;
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
       color: var(--muted);
       cursor: pointer;
-      display: flex;
-      padding: 2px;
-    }
-    .icon-btn:hover { color: var(--text); }
-
-    .hero {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      padding: 4px 2px 14px;
-      border-bottom: 1px solid #1C1C21;
-      margin-bottom: 12px;
-    }
-    .hero-val {
-      font-size: 25px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      font-variant-numeric: tabular-nums;
-      line-height: 1.05;
-    }
-    .hero-lbl {
-      margin-top: 4px;
-      font-size: 10px;
-      font-weight: 500;
-      letter-spacing: 0.07em;
-      text-transform: uppercase;
-      color: var(--muted);
-    }
-    .hero-right { text-align: right; }
-    .hero-pct {
-      font-size: 20px;
-      font-weight: 700;
-      color: var(--accent);
-      font-variant-numeric: tabular-nums;
-      line-height: 1.05;
-    }
-
-    .subs { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
-    .sub-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 11px;
-    }
-    .sub-top {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      margin-bottom: 8px;
-    }
-    .ico {
-      width: 24px;
-      height: 24px;
-      border-radius: 6px;
-      background: var(--elevated);
-      border: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 11px;
-      font-weight: 700;
-      flex-shrink: 0;
+      width: 24px;
+      height: 24px;
     }
-    .ico.higgsfield { background: rgba(239, 68, 68, 0.2); border-color: rgba(239, 68, 68, 0.4); color: #FCA5A5; }
-    .ico.claude { background: rgba(255, 106, 0, 0.16); border-color: rgba(255, 106, 0, 0.35); color: var(--accent); }
-    .sub-name {
-      font-size: 11.5px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      flex: 1;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+    .icon-btn:hover { color: var(--text); border-color: var(--muted); }
+
+    .strip {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      margin-bottom: 10px;
     }
-    .sub-pct {
-      font-size: 12px;
+    .cell { padding: 9px 10px; border-right: 1px solid var(--line); }
+    .cell:last-child { border-right: none; }
+    .ck { font-family: var(--mono); font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+    .cv { font-size: 18px; font-weight: 800; margin-top: 3px; font-variant-numeric: tabular-nums; }
+    .cv.accent { color: var(--accent); }
+
+    .sec-lbl {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: 9.5px;
       font-weight: 600;
-      font-variant-numeric: tabular-nums;
-      color: #D4D4DC;
-    }
-
-    .track { height: 4px; border-radius: 999px; background: var(--border); overflow: hidden; }
-    .fill { height: 100%; border-radius: 999px; background: var(--accent); }
-
-    .cta-btn {
-      width: 100%;
-      background: var(--accent);
-      border: none;
-      color: #050505;
-      border-radius: 10px;
-      padding: 11px;
-      font-size: 12px;
-      font-weight: 700;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      cursor: pointer;
-      font-family: inherit;
+      color: var(--muted);
+      margin: 10px 0 6px;
     }
-    .cta-btn:hover { background: #ff7f24; }
+
+    .matrix { border: 1px solid var(--line); background: var(--surface); margin-bottom: 10px; }
+    .row { padding: 8px 10px; border-bottom: 1px solid var(--line); }
+    .row:last-child { border-bottom: none; }
+    .row-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 5px;
+      gap: 8px;
+    }
+    .r-name { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .r-pct { font-family: var(--mono); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .r-pct.ok { color: var(--ok); }
+    .r-pct.warn { color: var(--accent); }
+    .r-pct.crit { color: var(--crit); }
+    .track { height: 3px; background: #1C1C23; width: 100%; overflow: hidden; }
+    .fill { height: 100%; background: var(--ok); }
+    .fill.warn { background: var(--accent); }
+    .fill.crit { background: var(--crit); }
+
+    .job-card { padding: 9px 10px; border-bottom: 1px solid var(--line); }
+    .job-card:last-child { border-bottom: none; }
+    .job-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 4px; }
+    .job-title { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .job-pay { font-family: var(--mono); font-size: 11px; font-weight: 600; color: var(--ok); flex-shrink: 0; }
+    .job-prompt {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--muted);
+      line-height: 1.4;
+      background: #070709;
+      border: 1px solid var(--line);
+      padding: 6px 7px;
+      margin: 5px 0 7px;
+      max-height: 58px;
+      overflow: auto;
+      word-break: break-word;
+    }
+    .deliver-row { display: flex; gap: 5px; margin-top: 6px; }
+    .deliver-row input {
+      flex: 1;
+      background: #070709;
+      border: 1px solid var(--line-strong);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 5px 6px;
+      outline: none;
+    }
+
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+    .btn {
+      width: 100%;
+      border: 1px solid var(--line-strong);
+      background: var(--elevated);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 7px 8px;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--muted); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #050505; font-weight: 700; }
+    .btn.primary:hover { filter: brightness(1.08); }
+    .status-note {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--ok);
+      margin-top: 6px;
+      min-height: 14px;
+    }
   </style>
 </head>
 <body>
   <div class="head">
     <div class="brand">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="#FF6A00">
-        <path d="M12.9 2.2c.3 3.2-1.7 5.3-3.6 7.3-2 2-3.8 4-3.8 7a6.5 6.5 0 0 0 13 0c0-3.7-2.4-6.9-4-9-.3 1.5-1.2 2.5-2.3 2.9.8-2.5 1-5.6.7-8.2z"/>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+        <path d="M12.7 2.2c.4 3.4-1.7 5.5-3.4 7.3-1.4 1.5-2.6 2.8-2.6 5.1 0 3 2.4 5.4 5.3 5.4 3.3 0 5.8-2.5 5.8-6 0-2.6-1.4-5.1-3-6.8-.1 1.7-.9 2.9-2.1 3.4.9-2.1 1-5.6 0-8.4Z" fill="#FF6A00"/>
       </svg>
       <span>UNBURN</span>
     </div>
     <div class="head-r">
-      <span class="dot" id="daemonDot" title="Local daemon status"></span>
-      <button class="icon-btn" id="syncBtn" title="Sync discovered accounts">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
-      </button>
-      <button class="icon-btn" id="settingsBtn" title="Open Settings">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
-      </button>
+      <span class="dot" id="daemonDot" title="Local Daemon"></span>
+      <button class="icon-btn" id="syncBtn" title="Sync now">↻</button>
+      <button class="icon-btn" id="settingsBtn" title="Open Dashboard">↗</button>
     </div>
   </div>
 
-  <div class="hero">
-    <div>
-      <div class="hero-val" id="heroUsed">$0.00</div>
-      <div class="hero-lbl">USED (30D)</div>
+  <div class="strip">
+    <div class="cell">
+      <div class="ck">Exchange Credits</div>
+      <div class="cv accent" id="heroCredits">+$0.00</div>
     </div>
-    <div class="hero-right">
-      <div class="hero-pct" id="heroPct">0%</div>
-      <div class="hero-lbl">WASTED</div>
+    <div class="cell">
+      <div class="ck">Open Market Jobs</div>
+      <div class="cv" id="heroJobs">0</div>
     </div>
   </div>
 
-  <div class="subs" id="subsList"></div>
-  <button class="cta-btn" id="openDashBtn">OPEN DASHBOARD ↗</button>
+  <div class="sec-lbl">
+    <span>Active Quotas</span>
+    <span id="tabTag">ALL TABS</span>
+  </div>
+  <div class="matrix" id="subsList"></div>
+
+  <div class="sec-lbl">
+    <span id="marketLbl">Credit Market Jobs</span>
+    <span id="marketHint">EXPLICIT FILL</span>
+  </div>
+  <div class="matrix" id="jobsList"></div>
+  <div class="status-note" id="statusNote"></div>
+
+  <div class="btn-row">
+    <button class="btn primary" id="openExchangeBtn">Exchange ↗</button>
+    <button class="btn" id="openDashBtn">Quotas</button>
+  </div>
 
   <script src="popup.js"></script>
 </body>

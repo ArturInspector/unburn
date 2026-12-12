@@ -32,6 +32,7 @@ type JobIntent struct {
 	ClaimExpiresUnix int64    `json:"claim_expires_unix,omitempty"`
 	ExpiresAtUnix    int64    `json:"expires_at_unix"`
 	UpdatedAtUnix    int64    `json:"updated_at_unix"`
+	Version          int      `json:"version"`
 	ReleaseVoucher   *Voucher `json:"release_voucher,omitempty"`
 	LocalRole        string   `json:"local_role,omitempty"`
 }
@@ -225,6 +226,7 @@ func (e *Engine) CreateJob(in CreateJobInput) (JobIntent, error) {
 		CreatedAtUnix:   now,
 		ExpiresAtUnix:   now + int64(ttlMin*60),
 		UpdatedAtUnix:   now,
+		Version:         1,
 	}
 
 	e.mu.Lock()
@@ -237,7 +239,7 @@ func (e *Engine) CreateJob(in CreateJobInput) (JobIntent, error) {
 	if err != nil {
 		return JobIntent{}, err
 	}
-	go e.broadcastJob(job)
+	e.broadcastJob(job)
 	return e.annotateJobRole(job), nil
 }
 
@@ -263,13 +265,14 @@ func (e *Engine) ClaimJob(jobID string) (JobIntent, error) {
 	job.ProviderAddr = e.wallet.Address
 	job.ClaimExpiresUnix = now + 15*60
 	job.UpdatedAtUnix = now
+	job.Version++
 	e.state.Jobs[id] = job
 	err := e.saveStateLocked()
 	e.mu.Unlock()
 	if err != nil {
 		return JobIntent{}, err
 	}
-	go e.broadcastJob(job)
+	e.broadcastJob(job)
 	return e.annotateJobRole(job), nil
 }
 
@@ -306,13 +309,14 @@ func (e *Engine) DeliverJob(jobID string, in DeliverJobInput) (JobIntent, error)
 	job.ArtifactHash = artHash
 	job.DeliveryNote = strings.TrimSpace(in.DeliveryNote)
 	job.UpdatedAtUnix = now
+	job.Version++
 	e.state.Jobs[id] = job
 	err := e.saveStateLocked()
 	e.mu.Unlock()
 	if err != nil {
 		return JobIntent{}, err
 	}
-	go e.broadcastJob(job)
+	e.broadcastJob(job)
 	return e.annotateJobRole(job), nil
 }
 
@@ -356,6 +360,7 @@ func (e *Engine) ReleaseJob(jobID string) (JobIntent, error) {
 	job.Status = "released"
 	job.ReleaseVoucher = &voucher
 	job.UpdatedAtUnix = now.Unix()
+	job.Version++
 	e.state.Jobs[id] = job
 	e.state.OutboundChannels[provAddr] = voucher
 	e.state.Ledger = append(e.state.Ledger, LedgerEntry{
@@ -376,7 +381,7 @@ func (e *Engine) ReleaseJob(jobID string) (JobIntent, error) {
 	if err != nil {
 		return JobIntent{}, err
 	}
-	go e.broadcastJob(job)
+	e.broadcastJob(job)
 	return e.annotateJobRole(job), nil
 }
 
@@ -400,13 +405,14 @@ func (e *Engine) CancelJob(jobID string) (JobIntent, error) {
 	}
 	job.Status = "cancelled"
 	job.UpdatedAtUnix = now
+	job.Version++
 	e.state.Jobs[id] = job
 	err := e.saveStateLocked()
 	e.mu.Unlock()
 	if err != nil {
 		return JobIntent{}, err
 	}
-	go e.broadcastJob(job)
+	e.broadcastJob(job)
 	return e.annotateJobRole(job), nil
 }
 
@@ -433,7 +439,10 @@ func (e *Engine) ingestRelayJobs(rawList []json.RawMessage) {
 		if exists && existing.Requester != "" && !strings.EqualFold(existing.Requester, incoming.Requester) {
 			continue
 		}
-		if exists && existing.UpdatedAtUnix > incoming.UpdatedAtUnix {
+		if exists && incoming.Version < existing.Version {
+			continue
+		}
+		if exists && incoming.Version == existing.Version && existing.UpdatedAtUnix > incoming.UpdatedAtUnix {
 			continue
 		}
 		if exists && existing.Status == "released" && incoming.Status != "released" {
