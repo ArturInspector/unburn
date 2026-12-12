@@ -3,6 +3,7 @@ package relay
 import (
 	"encoding/json"
 	"net/http"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -27,12 +28,14 @@ func (c *clientConn) send(f Frame) error {
 type Server struct {
 	mu       sync.RWMutex
 	clients  map[string]*clientConn
+	jobs     map[string]JobRecord
 	upgrader websocket.Upgrader
 }
 
 func NewServer() *Server {
 	return &Server{
 		clients: make(map[string]*clientConn),
+		jobs:    make(map[string]JobRecord),
 		upgrader: websocket.Upgrader{
 			CheckOrigin: func(r *http.Request) bool { return true },
 		},
@@ -49,13 +52,24 @@ func (s *Server) Orderbook() []NodeListing {
 	return out
 }
 
-func (s *Server) broadcastOrderbook() {
-	list := s.Orderbook()
-	raw, err := json.Marshal(list)
-	if err != nil {
-		return
+func (s *Server) JobBoard() []json.RawMessage {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	recs := make([]JobRecord, 0, len(s.jobs))
+	for _, rec := range s.jobs {
+		recs = append(recs, rec)
 	}
-	frame := Frame{Type: "orderbook", Payload: raw}
+	sort.Slice(recs, func(i, j int) bool {
+		return recs[i].UpdatedAtUnix > recs[j].UpdatedAtUnix
+	})
+	out := make([]json.RawMessage, 0, len(recs))
+	for _, rec := range recs {
+		out = append(out, rec.Data)
+	}
+	return out
+}
+
+func (s *Server) broadcastFrame(frame Frame) {
 	s.mu.RLock()
 	conns := make([]*clientConn, 0, len(s.clients))
 	for _, c := range s.clients {
@@ -68,16 +82,54 @@ func (s *Server) broadcastOrderbook() {
 	}
 }
 
+func (s *Server) broadcastOrderbook() {
+	list := s.Orderbook()
+	raw, err := json.Marshal(list)
+	if err != nil {
+		return
+	}
+	s.broadcastFrame(Frame{Type: "orderbook", Payload: raw})
+}
+
+func (s *Server) broadcastJobBoard() {
+	list := s.JobBoard()
+	raw, err := json.Marshal(list)
+	if err != nil {
+		return
+	}
+	s.broadcastFrame(Frame{Type: "job_board", Payload: raw})
+}
+
+func (s *Server) pruneJobsLocked() {
+	if len(s.jobs) <= 200 {
+		return
+	}
+	recs := make([]JobRecord, 0, len(s.jobs))
+	for _, rec := range s.jobs {
+		recs = append(recs, rec)
+	}
+	sort.Slice(recs, func(i, j int) bool {
+		return recs[i].UpdatedAtUnix < recs[j].UpdatedAtUnix
+	})
+	for i := 0; i < len(recs)-200; i++ {
+		delete(s.jobs, recs[i].ID)
+	}
+}
+
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		s.mu.RLock()
 		n := len(s.clients)
+		j := len(s.jobs)
 		s.mu.RUnlock()
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "online_nodes": n})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "online_nodes": n, "active_jobs": j})
 	})
 	mux.HandleFunc("/api/orderbook", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"nodes": s.Orderbook()})
+	})
+	mux.HandleFunc("/api/jobs", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]any{"jobs": s.JobBoard()})
 	})
 	mux.HandleFunc("/ws", s.handleWS)
 	return withCORS(mux)
@@ -127,6 +179,37 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 			s.clients[addr] = conn
 			s.mu.Unlock()
 			s.broadcastOrderbook()
+			if rawJobs, err := json.Marshal(s.JobBoard()); err == nil {
+				_ = conn.send(Frame{Type: "job_board", Payload: rawJobs})
+			}
+		case "job_upsert":
+			if conn.addr == "" || len(f.Payload) == 0 || len(f.Payload) > 16384 {
+				continue
+			}
+			var meta struct {
+				ID            string `json:"id"`
+				UpdatedAtUnix int64  `json:"updated_at_unix"`
+			}
+			if json.Unmarshal(f.Payload, &meta) != nil || strings.TrimSpace(meta.ID) == "" {
+				continue
+			}
+			if meta.UpdatedAtUnix == 0 {
+				meta.UpdatedAtUnix = time.Now().Unix()
+			}
+			s.mu.Lock()
+			prev, exists := s.jobs[meta.ID]
+			if !exists || meta.UpdatedAtUnix >= prev.UpdatedAtUnix {
+				copied := make(json.RawMessage, len(f.Payload))
+				copy(copied, f.Payload)
+				s.jobs[meta.ID] = JobRecord{
+					ID:            meta.ID,
+					UpdatedAtUnix: meta.UpdatedAtUnix,
+					Data:          copied,
+				}
+				s.pruneJobsLocked()
+			}
+			s.mu.Unlock()
+			s.broadcastJobBoard()
 		case "rpc_req", "rpc_resp":
 			if conn.addr == "" {
 				continue

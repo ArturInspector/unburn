@@ -13,6 +13,12 @@ type NodeListing struct {
 	OnlineSinceUnix        int64              `json:"online_since_unix"`
 }
 
+type JobRecord struct {
+	ID            string          `json:"id"`
+	UpdatedAtUnix int64           `json:"updated_at_unix"`
+	Data          json.RawMessage `json:"data"`
+}
+
 type Frame struct {
 	Type    string          `json:"type"`
 	ID      string          `json:"id,omitempty"`

@@ -42,6 +42,16 @@ contract UnburnVault {
     }
     mapping(address => WithdrawRequest) public pendingWithdrawals;
 
+    struct JobEscrow {
+        address requester;
+        address provider;
+        uint256 amount;
+        uint64 deadline;
+        bool active;
+    }
+    mapping(bytes32 => JobEscrow) public jobEscrows;
+    mapping(address => uint256) public lockedJobBalances;
+
     struct Settlement {
         address payer;
         uint256 cumulativeAmount;
@@ -78,6 +88,9 @@ contract UnburnVault {
         uint256 residualPaid,
         uint256 feePaid
     );
+    event JobLocked(bytes32 indexed jobId, address indexed requester, address indexed provider, uint256 amount, uint64 deadline);
+    event JobReleased(bytes32 indexed jobId, address indexed requester, address indexed provider, uint256 netPaid, uint256 feePaid);
+    event JobRefunded(bytes32 indexed jobId, address indexed requester, uint256 amount);
 
     error ZeroAmount();
     error ExpiredVoucher();
@@ -87,6 +100,10 @@ contract UnburnVault {
     error CooldownActive();
     error NoPendingWithdrawal();
     error TransferFailed();
+    error JobAlreadyExists();
+    error JobNotActive();
+    error UnauthorizedJobAction();
+    error JobDeadlineNotPassed();
 
     constructor(address _usdc, address _treasury, uint16 _feeBps) {
         require(_usdc != address(0) && _treasury != address(0), "zero addr");
@@ -109,7 +126,7 @@ contract UnburnVault {
     /// @notice Returns collateral available to back new off-chain vouchers (excludes pending withdrawal).
     function freeBalance(address account) public view returns (uint256) {
         uint256 bal = balances[account];
-        uint256 locked = pendingWithdrawals[account].amount;
+        uint256 locked = pendingWithdrawals[account].amount + lockedJobBalances[account];
         return bal > locked ? bal - locked : 0;
     }
 
@@ -269,5 +286,44 @@ contract UnburnVault {
         }
 
         emit BilateralNetted(partyA, partyB, cancelled, residualPaid, feePaid);
+    }
+
+    function lockJob(bytes32 jobId, address provider, uint256 amount, uint64 deadline) external {
+        if (amount == 0) revert ZeroAmount();
+        if (provider == address(0) || deadline <= block.timestamp) revert UnauthorizedJobAction();
+        if (jobEscrows[jobId].active) revert JobAlreadyExists();
+        if (freeBalance(msg.sender) < amount) revert InsufficientBalance();
+
+        lockedJobBalances[msg.sender] += amount;
+        jobEscrows[jobId] = JobEscrow({
+            requester: msg.sender,
+            provider: provider,
+            amount: amount,
+            deadline: deadline,
+            active: true
+        });
+        emit JobLocked(jobId, msg.sender, provider, amount, deadline);
+    }
+
+    function releaseJob(bytes32 jobId) external {
+        JobEscrow memory job = jobEscrows[jobId];
+        if (!job.active) revert JobNotActive();
+        if (msg.sender != job.requester) revert UnauthorizedJobAction();
+
+        delete jobEscrows[jobId];
+        lockedJobBalances[job.requester] -= job.amount;
+        (uint256 paid, uint256 fee) = _applyTransfer(job.requester, job.provider, job.amount);
+        emit JobReleased(jobId, job.requester, job.provider, paid - fee, fee);
+    }
+
+    function refundExpiredJob(bytes32 jobId) external {
+        JobEscrow memory job = jobEscrows[jobId];
+        if (!job.active) revert JobNotActive();
+        if (msg.sender != job.requester) revert UnauthorizedJobAction();
+        if (block.timestamp < job.deadline) revert JobDeadlineNotPassed();
+
+        delete jobEscrows[jobId];
+        lockedJobBalances[job.requester] -= job.amount;
+        emit JobRefunded(jobId, job.requester, job.amount);
     }
 }

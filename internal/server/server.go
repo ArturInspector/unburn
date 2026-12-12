@@ -593,6 +593,81 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, http.StatusOK, s.Swap.ExportSettlement())
 	})
 
+	mux.HandleFunc("/api/exchange/jobs", func(w http.ResponseWriter, r *http.Request) {
+		if s.Swap == nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "exchange engine unavailable"})
+			return
+		}
+		switch r.Method {
+		case http.MethodGet:
+			writeJSON(w, http.StatusOK, map[string]any{
+				"jobs":    s.Swap.ListJobs(),
+				"address": s.Swap.Address(),
+			})
+		case http.MethodPost:
+			var in swap.CreateJobInput
+			if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
+				return
+			}
+			job, err := s.Swap.CreateJob(in)
+			if err != nil {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+				return
+			}
+			s.broadcastOverview()
+			writeJSON(w, http.StatusCreated, job)
+		default:
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+		}
+	})
+
+	mux.HandleFunc("/api/exchange/jobs/", func(w http.ResponseWriter, r *http.Request) {
+		if s.Swap == nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "exchange engine unavailable"})
+			return
+		}
+		if r.Method != http.MethodPost {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+			return
+		}
+		rest := strings.TrimPrefix(r.URL.Path, "/api/exchange/jobs/")
+		parts := strings.Split(strings.Trim(rest, "/"), "/")
+		if len(parts) != 2 {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "expected /api/exchange/jobs/{id}/{action}"})
+			return
+		}
+		id, action := parts[0], parts[1]
+		var (
+			job swap.JobIntent
+			err error
+		)
+		switch action {
+		case "claim":
+			job, err = s.Swap.ClaimJob(id)
+		case "deliver":
+			var in swap.DeliverJobInput
+			if decErr := json.NewDecoder(r.Body).Decode(&in); decErr != nil {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
+				return
+			}
+			job, err = s.Swap.DeliverJob(id, in)
+		case "release":
+			job, err = s.Swap.ReleaseJob(id)
+		case "cancel":
+			job, err = s.Swap.CancelJob(id)
+		default:
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "unknown job action"})
+			return
+		}
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		s.broadcastOverview()
+		writeJSON(w, http.StatusOK, job)
+	})
+
 	// OpenAI-compatible local router: point Cursor / Cline / Aider / curl at http://127.0.0.1:4242/v1/chat/completions
 	mux.HandleFunc("/v1/chat/completions", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || s.Swap == nil {

@@ -112,6 +112,7 @@ func (e *Engine) ConnectRelay(relayURL string) error {
 
 	go e.relayReadLoop(rc)
 	go e.relayPingLoop(rc)
+	go e.syncLocalJobsToRelay()
 	return nil
 }
 
@@ -208,6 +209,11 @@ func (e *Engine) relayReadLoop(rc *relayClient) {
 				e.relayMu.Lock()
 				e.relayPeers = peers
 				e.relayMu.Unlock()
+			}
+		case "job_board":
+			var rawJobs []json.RawMessage
+			if json.Unmarshal(f.Payload, &rawJobs) == nil {
+				e.ingestRelayJobs(rawJobs)
 			}
 		case "rpc_req":
 			go e.handleInboundRelayRPC(rc, f)

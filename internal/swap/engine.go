@@ -73,6 +73,7 @@ type SwapState struct {
 	InboundChannels        map[string]Voucher       `json:"inbound_channels"`
 	SettledInbound         map[string]uint64        `json:"settled_inbound"`
 	Ledger                 []LedgerEntry            `json:"ledger"`
+	Jobs                   map[string]JobIntent     `json:"jobs,omitempty"`
 }
 
 // NodeInfo is publicly advertised at GET /api/swap/info so peers can discover rates & clearing mode.
@@ -106,6 +107,7 @@ type Overview struct {
 	FeeSavedByNettingUSD   float64         `json:"fee_saved_by_netting_usd"`
 	NetUSD                 float64         `json:"net_usd"`
 	UnsettledVouchersCount int             `json:"unsettled_vouchers_count"`
+	OpenJobsCount          int             `json:"open_jobs_count"`
 	Ledger                 []LedgerEntry   `json:"ledger"`
 }
 
@@ -282,6 +284,9 @@ func (e *Engine) load() error {
 	if e.state.SettledInbound == nil {
 		e.state.SettledInbound = make(map[string]uint64)
 	}
+	if e.state.Jobs == nil {
+		e.state.Jobs = make(map[string]JobIntent)
+	}
 	return e.saveStateLocked()
 }
 
@@ -442,6 +447,14 @@ func (e *Engine) Overview() Overview {
 		}
 	}
 
+	e.refreshJobExpiriesLocked(time.Now().Unix())
+	openJobs := 0
+	for _, j := range e.state.Jobs {
+		if j.Status == "open" || j.Status == "claimed" || j.Status == "delivered" {
+			openJobs++
+		}
+	}
+
 	return Overview{
 		Address:                e.wallet.Address,
 		ChainID:                e.state.ChainID,
@@ -462,6 +475,7 @@ func (e *Engine) Overview() Overview {
 		FeeSavedByNettingUSD:   round4(nettedUSD * 0.01),
 		NetUSD:                 round4(earnedUSD - spentUSD),
 		UnsettledVouchersCount: unsettledCount,
+		OpenJobsCount:          openJobs,
 		Ledger:                 rev,
 	}
 }
@@ -685,33 +699,45 @@ func (e *Engine) ExecuteAsProvider(ctx context.Context, req PeerExecRequest) (Pe
 	}
 	settledOnChain := e.state.SettledInbound[recovered]
 	unsettledMicro := req.Voucher.CumulativeAmount - settledOnChain
+	bilateralCreditMicro := e.state.OutboundChannels[recovered].CumulativeAmount
 	maxUnsettledMicro := uint64(e.state.MaxUnsettledPerPeerUSD * 1_000_000)
 	e.mu.Unlock()
 
-	// Sybil defense: in trustless mode, verify real non-withdrawing Base L2 UnburnVault.freeBalance(payer)
+	netExposureMicro := uint64(0)
+	if unsettledMicro > bilateralCreditMicro {
+		netExposureMicro = unsettledMicro - bilateralCreditMicro
+	}
+
 	if trustMode == "trustless" {
-		if oracle == nil {
-			return PeerExecResponse{}, errors.New("trustless mode requires Base L2 RPC balance oracle")
-		}
-		freeBal, err := oracle.FreeBalance(ctx, vaultAddr, recovered)
-		if err != nil {
-			return PeerExecResponse{}, fmt.Errorf("failed to verify on-chain freeBalance: %w", err)
-		}
-		if onChainSettled, err := oracle.ChannelSettled(ctx, vaultAddr, recovered, e.wallet.Address); err == nil && onChainSettled > settledOnChain {
-			settledOnChain = onChainSettled
-			if req.Voucher.CumulativeAmount > settledOnChain {
-				unsettledMicro = req.Voucher.CumulativeAmount - settledOnChain
-			} else {
-				unsettledMicro = 0
+		if netExposureMicro > 0 {
+			if oracle == nil {
+				return PeerExecResponse{}, errors.New("trustless mode requires Base L2 RPC balance oracle")
+			}
+			freeBal, err := oracle.FreeBalance(ctx, vaultAddr, recovered)
+			if err != nil {
+				return PeerExecResponse{}, fmt.Errorf("failed to verify on-chain freeBalance: %w", err)
+			}
+			if onChainSettled, err := oracle.ChannelSettled(ctx, vaultAddr, recovered, e.wallet.Address); err == nil && onChainSettled > settledOnChain {
+				settledOnChain = onChainSettled
+				if req.Voucher.CumulativeAmount > settledOnChain {
+					unsettledMicro = req.Voucher.CumulativeAmount - settledOnChain
+				} else {
+					unsettledMicro = 0
+				}
+				if unsettledMicro > bilateralCreditMicro {
+					netExposureMicro = unsettledMicro - bilateralCreditMicro
+				} else {
+					netExposureMicro = 0
+				}
+			}
+			if netExposureMicro > freeBal {
+				return PeerExecResponse{}, fmt.Errorf(
+					"insufficient on-chain freeBalance: need %d microUSDC, payer has %d in UnburnVault",
+					netExposureMicro, freeBal,
+				)
 			}
 		}
-		if unsettledMicro > freeBal {
-			return PeerExecResponse{}, fmt.Errorf(
-				"insufficient on-chain freeBalance: need %d microUSDC, payer has %d in UnburnVault",
-				unsettledMicro, freeBal,
-			)
-		}
-	} else if maxUnsettledMicro > 0 && unsettledMicro > maxUnsettledMicro {
+	} else if maxUnsettledMicro > 0 && netExposureMicro > maxUnsettledMicro {
 		return PeerExecResponse{}, fmt.Errorf("unsettled mutual-credit limit ($%.2f) exceeded — settle on UnburnVault first", e.state.MaxUnsettledPerPeerUSD)
 	}
 
@@ -885,7 +911,7 @@ func (e *Engine) RouteChat(ctx context.Context, req ChatRequest, mode string) (R
 	// Pick the cheapest connected P2P peer offering `prov`
 	peer, peerRate, ok := e.findCheapestPeerForProvider(prov)
 	if !ok {
-		return RouteResult{}, fmt.Errorf("no local API key and no connected peer offering %q (add a peer in SWAP tab)", prov)
+		return RouteResult{}, fmt.Errorf("no local API key and no connected node offering %q (open EXCHANGE to connect)", prov)
 	}
 
 	reqID := "req_" + randHex(6)

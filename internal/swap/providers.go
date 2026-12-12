@@ -135,7 +135,7 @@ func executeUpstream(ctx context.Context, provider, apiKey string, req ChatReque
 				break
 			}
 		}
-		reply := fmt.Sprintf("[UNBURN P2P · %s] Executed via peer node. Prompt: %q", req.Model, lastUser)
+		reply := fmt.Sprintf("[UNBURN EXCHANGE | %s] Executed via peer node. Prompt: %q", req.Model, lastUser)
 		inTok := int64(len(lastUser)/4 + 24)
 		outTok := int64(len(reply)/4 + 16)
 		return ChatResponse{
