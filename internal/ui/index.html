@@ -606,6 +606,7 @@
               <button class="seg-btn active" data-range="7" onclick="setRange(7)">7D</button>
               <button class="seg-btn" data-range="14" onclick="setRange(14)">14D</button>
             </div>
+            <button class="btn" onclick="exportShareCardPNG()">Share Card</button>
             <button class="btn" onclick="rescanLocal()">Refresh</button>
             <button class="btn primary" onclick="switchView('swap')">Exchange ↗</button>
           </div>
@@ -761,6 +762,15 @@
               <button class="btn primary" onclick="runSwapTest()">Run Request</button>
             </div>
             <pre id="swOut" class="mono" style="display:none;background:#070709;border:1px solid var(--line);padding:10px;white-space:pre-wrap;max-height:160px;overflow:auto"></pre>
+            <div style="border-top:1px solid var(--line);margin-top:12px;padding-top:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+              <span class="mono" style="font-size:10px;color:var(--muted)">QUICK CONNECT /V1 ROUTER:</span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button class="btn sm" onclick="copySnippet('cursor')">Copy Cursor Base URL</button>
+                <button class="btn sm" onclick="copySnippet('claude')">Copy Claude Code Env</button>
+                <button class="btn sm" onclick="copySnippet('aider')">Copy Aider Flag</button>
+                <button class="btn sm" onclick="copySnippet('curl')">Copy curl</button>
+              </div>
+            </div>
           </div>
 
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
@@ -1726,6 +1736,83 @@
     async function deleteTask(id) {
       await fetch('/api/queue/' + id, { method: 'DELETE' });
       refresh();
+    }
+
+    async function copySnippet(kind) {
+      const map = {
+        cursor: 'http://127.0.0.1:4242/v1',
+        claude: 'OPENAI_BASE_URL=http://127.0.0.1:4242/v1 OPENAI_API_KEY=unburn-local',
+        aider: 'aider --openai-api-base http://127.0.0.1:4242/v1 --openai-api-key unburn-local --model gpt-4o',
+        curl: 'curl -s http://127.0.0.1:4242/v1/chat/completions -H "Content-Type: application/json" -d \'{"model":"demo/claude-sonnet","messages":[{"role":"user","content":"ping"}]}\''
+      };
+      const text = map[kind] || map.cursor;
+      try { await navigator.clipboard.writeText(text); } catch {}
+      const out = $('swOut');
+      if (out) {
+        out.style.display = 'block';
+        out.textContent = 'Copied to clipboard:\n' + text;
+      }
+    }
+
+    function exportShareCardPNG() {
+      if (!state) return;
+      const c = document.createElement('canvas');
+      c.width = 1080;
+      c.height = 640;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#09090B';
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      ctx.strokeStyle = '#1F1F26';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(32, 32, 1016, 576);
+
+      ctx.fillStyle = '#FF6A00';
+      ctx.fillRect(32, 32, 1016, 6);
+
+      ctx.fillStyle = '#F2F2F4';
+      ctx.font = '800 34px "Bricolage Grotesque", sans-serif';
+      ctx.fillText('UNBURN TELEMETRY RECEIPT', 64, 98);
+
+      ctx.fillStyle = '#8E8E9E';
+      ctx.font = '600 15px "IBM Plex Mono", monospace';
+      ctx.fillText('LOCAL AI QUOTA MONITOR + CREDIT EXCHANGE', 64, 126);
+
+      const subs = (state.subscriptions || []).slice(0, 4);
+      let y = 186;
+      for (const s of subs) {
+        const pct = Math.max(0, Math.min(100, Math.round(s.utilization_pct || 0)));
+        ctx.fillStyle = '#0F0F12';
+        ctx.fillRect(64, y, 952, 74);
+        ctx.strokeStyle = '#2E2E38';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(64, y, 952, 74);
+
+        ctx.fillStyle = '#F2F2F4';
+        ctx.font = '700 22px "Bricolage Grotesque", sans-serif';
+        ctx.fillText(cleanName(s.name), 86, y + 34);
+
+        ctx.fillStyle = pct >= 85 ? '#EF4444' : (pct >= 60 ? '#FF6A00' : '#22C55E');
+        ctx.font = '600 22px "IBM Plex Mono", monospace';
+        ctx.fillText(pct + '% USED', 840, y + 34);
+
+        ctx.fillStyle = '#1C1C23';
+        ctx.fillRect(86, y + 48, 908, 10);
+        ctx.fillStyle = pct >= 85 ? '#EF4444' : (pct >= 60 ? '#FF6A00' : '#22C55E');
+        ctx.fillRect(86, y + 48, Math.round(9.08 * pct), 10);
+        y += 92;
+      }
+
+      ctx.fillStyle = '#8E8E9E';
+      ctx.font = '600 15px "IBM Plex Mono", monospace';
+      ctx.fillText('INSTALL IN 10 SECONDS: npx github:ArturInspector/unburn', 64, 578);
+      ctx.fillStyle = '#FF6A00';
+      ctx.fillText('UNBURN.EXCHANGE', 874, 578);
+
+      const a = document.createElement('a');
+      a.href = c.toDataURL('image/png');
+      a.download = 'unburn-telemetry-card.png';
+      a.click();
     }
 
     async function rescanLocal() {

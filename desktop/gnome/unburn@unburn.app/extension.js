@@ -123,18 +123,19 @@ class UnburnIndicator extends PanelMenu.Button {
         header.add_child(new St.Label({text: 'UNBURN', style_class: 'unburn-brand', y_align: Clutter.ActorAlign.CENTER}));
         this._root.add_child(header);
 
-        // Hero line: $136.36 · 54%
         const metricRow = new St.BoxLayout({style_class: 'unburn-metric-row', x_expand: true});
         if (!live) {
             metricRow.add_child(new St.Label({text: 'DAEMON OFFLINE', style_class: 'unburn-muted'}));
         } else {
-            const atLim = subs.filter(s => s.provider !== 'antigravity' && s.utilization_pct >= 90).length;
+            const active5h = subs.find(s => s.window_5h_pct != null);
+            const pctLabel = active5h ? `${active5h.window_5h_pct}% 5H` : `${Math.round(this._data?.summary?.waste_pct || 0)}% FREE`;
+            const nameLabel = active5h ? active5h.name.replace(/\s*\(\$\d+\)/, '').toUpperCase() : 'QUOTA';
             metricRow.add_child(new St.Label({
-                text: `${Math.max(0, subs.length - atLim)}/${subs.length} READY`,
+                text: pctLabel,
                 style_class: 'unburn-metric-val',
             }));
             metricRow.add_child(new St.Label({
-                text: atLim > 0 ? `${atLim} LIMIT` : 'OK',
+                text: nameLabel,
                 style_class: 'unburn-metric-pct',
             }));
         }

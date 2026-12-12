@@ -154,6 +154,7 @@
       white-space: nowrap;
     }
     .cat-btn:hover { color: var(--text); }
+    .cat-btn:focus:not(:focus-visible) { outline: none; }
     .cat-btn.active { color: var(--text); border-bottom-color: var(--sell); }
 
     .shell {
@@ -215,6 +216,7 @@
     .mc-sub { font-size: 11.5px; color: var(--muted); margin-top: 3px; line-height: 1.3; }
 
     .mc-rate {
+      margin-top: auto;
       display: flex;
       align-items: baseline;
       justify-content: space-between;
@@ -288,6 +290,7 @@
       cursor: pointer;
     }
     .bt-btn.active { color: var(--text); border-bottom-color: var(--sell); }
+    .bt-btn:focus:not(:focus-visible) { outline: none; }
     .bt-filter { font-family: var(--font-mono); font-size: 10px; color: var(--muted); }
 
     .ob-head, .ob-row {
@@ -577,7 +580,7 @@
         <div class="field" id="promptFieldWrap">
           <label>
             <span id="promptFieldLbl">Creative Job Prompt (Optional)</span>
-            <span style="color:var(--dim)">ESCROW</span>
+            <span id="promptFieldTag" style="color:var(--dim)">ESCROW</span>
           </label>
           <input id="slipTitleIn" placeholder="Short title (e.g. 5s neon product reveal)" style="margin-bottom:6px;font-size:11.5px" />
           <textarea id="slipPromptIn" rows="2" placeholder="Describe prompt & specs (e.g. 5s 16:9 1080p)..." style="font-size:11.5px;resize:vertical"></textarea>
@@ -695,7 +698,15 @@
       $('slipSubmitBtn').textContent = slipSide === 'buy'
         ? `Place ${m.provider.toUpperCase()} Buy Order`
         : `List ${m.provider.toUpperCase()} Sell Order`;
-      $('promptFieldLbl').textContent = slipSide === 'buy' ? 'Job Prompt / Specs (Optional)' : 'Supply Note (Optional)';
+      const isCreativeBuy = m.settlement_type === 'JOB ESCROW' && slipSide === 'buy';
+      $('promptFieldLbl').textContent = isCreativeBuy ? 'Creative Job Prompt (Optional)' : 'Order Note (Optional)';
+      if ($('promptFieldTag')) $('promptFieldTag').textContent = m.settlement_type;
+      $('slipTitleIn').placeholder = isCreativeBuy
+        ? 'Short title (e.g. 5s neon product reveal)'
+        : `Short label (e.g. Unused ${m.provider.toUpperCase()} quota)`;
+      $('slipPromptIn').placeholder = isCreativeBuy
+        ? 'Describe prompt & specs (e.g. 5s 16:9 1080p)...'
+        : 'Optional routing note (e.g. instant /v1 clearing, daily cap)...';
       $('slipTraderLbl').textContent = daemonState?.swap?.address ? daemonState.swap.address.slice(0, 10) : traderId.toUpperCase();
       updateBreakdown();
     }
