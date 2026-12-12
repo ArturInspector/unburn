@@ -4,104 +4,87 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>UNBURN</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <style>
     :root {
       --accent: #FF6A00;
-      --bg: #050505;
-      --surface: #141417;
-      --elevated: #1E1E23;
-      --border: #2A2A31;
-      --text: #F5F5F5;
-      --muted: #8A8A94;
-      --green: #34D399;
-      --red: #EF4444;
+      --bg: #09090B;
+      --surface: #0F0F12;
+      --line: #1F1F26;
+      --line-strong: #2E2E38;
+      --text: #F2F2F4;
+      --muted: #7C7C88;
+      --ok: #22C55E;
+      --crit: #EF4444;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       background: var(--bg);
       color: var(--text);
-      font-family: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
-      padding: 16px;
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      padding: 12px;
       -webkit-font-smoothing: antialiased;
     }
-    .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
-    .brand { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; letter-spacing: 0.08em; }
-    .icon-btn { background: transparent; border: none; color: var(--muted); cursor: pointer; font-size: 14px; padding: 2px 4px; }
+    .head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--line); margin-bottom: 10px; }
+    .brand { display: flex; align-items: center; gap: 7px; font-family: "Bricolage Grotesque", sans-serif; font-size: 15px; font-weight: 800; letter-spacing: -0.02em; }
+    .icon-btn { background: transparent; border: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 2px 5px; }
     .icon-btn:hover { color: var(--text); }
-    .hero { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 14px; border-bottom: 1px solid #1C1C21; margin-bottom: 12px; }
-    .hero-val { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.05; }
-    .hero-lbl { margin-top: 4px; font-size: 10px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
-    .hero-r { text-align: right; }
-    .hero-pct { font-size: 20px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; line-height: 1.05; }
-    .subs { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
-    .sub-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 11px; cursor: pointer; }
-    .sub-card:hover { border-color: #3a3a44; }
-    .sub-top { display: flex; align-items: center; gap: 9px; margin-bottom: 7px; }
-    .ico { width: 24px; height: 24px; border-radius: 6px; background: var(--elevated); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0; }
-    .ico.claude { background: rgba(255,106,0,0.16); border-color: rgba(255,106,0,0.35); color: var(--accent); }
-    .ico.antigravity { background: rgba(52,211,153,0.16); border-color: rgba(52,211,153,0.35); color: var(--green); }
-    .sub-name { font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .sub-pct { font-size: 11px; font-weight: 700; color: #D4D4DC; font-variant-numeric: tabular-nums; }
-    .sub-pct.warn { color: var(--red); }
-    .sub-pct.ok { color: var(--green); }
-    .track { height: 4px; border-radius: 999px; background: var(--border); overflow: hidden; }
-    .fill { height: 100%; border-radius: 999px; background: var(--accent); }
-    .fill.danger { background: var(--red); }
-    .fill.good { background: var(--green); }
-    .cta-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .cta { background: var(--accent); border: none; color: #050505; border-radius: 10px; padding: 10px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; cursor: pointer; font-family: inherit; }
-    .cta.sec { background: var(--surface); border: 1px solid var(--border); color: var(--text); }
-    .cta:hover { filter: brightness(1.08); }
+    .rows { border: 1px solid var(--line); background: var(--surface); margin-bottom: 10px; }
+    .row { padding: 9px 10px; border-bottom: 1px solid var(--line); cursor: pointer; }
+    .row:last-child { border-bottom: none; }
+    .row:hover { background: #141419; }
+    .r-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 5px; }
+    .r-name { font-family: "Bricolage Grotesque", sans-serif; font-size: 13px; font-weight: 700; }
+    .r-pct { font-size: 11px; font-weight: 600; }
+    .r-pct.ok { color: var(--ok); }
+    .r-pct.warn { color: var(--accent); }
+    .r-pct.crit { color: var(--crit); }
+    .r-sub { font-size: 9.5px; color: var(--muted); margin-bottom: 5px; text-transform: uppercase; }
+    .track { height: 3.5px; background: #1D1D24; overflow: hidden; }
+    .fill { height: 100%; background: var(--ok); }
+    .fill.warn { background: var(--accent); }
+    .fill.crit { background: var(--crit); }
+    .cta-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .cta { background: var(--accent); border: none; color: #050505; padding: 9px; font-family: inherit; font-size: 10.5px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer; }
+    .cta.sec { background: var(--surface); border: 1px solid var(--line-strong); color: var(--text); }
   </style>
 </head>
 <body>
   <div class="head">
     <div class="brand">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="#FF6A00"><path d="M12.9 2.2c.3 3.2-1.7 5.3-3.6 7.3-2 2-3.8 4-3.8 7a6.5 6.5 0 0 0 13 0c0-3.7-2.4-6.9-4-9-.3 1.5-1.2 2.5-2.3 2.9.8-2.5 1-5.6.7-8.2z"/></svg>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="#FF6A00"><path d="M12.9 2.2c.3 3.2-1.7 5.3-3.6 7.3-2 2-3.8 4-3.8 7a6.5 6.5 0 0 0 13 0c0-3.7-2.4-6.9-4-9-.3 1.5-1.2 2.5-2.3 2.9.8-2.5 1-5.6.7-8.2z"/></svg>
       <span>UNBURN</span>
     </div>
     <div>
-      <button class="icon-btn" onclick="rescan()" title="Rescan">↻</button>
+      <button class="icon-btn" onclick="rescan()" title="Refresh">↻</button>
       <button class="icon-btn" onclick="openFull()" title="Open">↗</button>
     </div>
   </div>
-  <div class="hero">
-    <div>
-      <div class="hero-val" id="ready">0 / 0</div>
-      <div class="hero-lbl">TOOLS READY</div>
-    </div>
-    <div class="hero-r">
-      <div class="hero-pct" id="freePct">0%</div>
-      <div class="hero-lbl">FREE QUOTA</div>
-    </div>
-  </div>
-  <div class="subs" id="subs"></div>
+  <div class="rows" id="subs"></div>
   <div class="cta-row">
     <button class="cta" onclick="openSwap()">EXCHANGE ↗</button>
-    <button class="cta sec" onclick="openFull()">LIVE VIEW</button>
+    <button class="cta sec" onclick="openFull()">QUOTAS</button>
   </div>
   <script>
     const $ = id => document.getElementById(id);
+    function sev(p) { return p >= 85 ? 'crit' : p >= 60 ? 'warn' : 'ok'; }
+    function fmtM(m) { const h = Math.floor(m / 60), r = m % 60; return h > 0 ? `${h}H ${r}M` : `${r}M`; }
     function render(d) {
       const subs = d.subscriptions || [];
-      const atLimit = subs.filter(s => s.provider !== 'antigravity' && s.utilization_pct >= 90).length;
-      $('ready').textContent = `${Math.max(0, subs.length - atLimit)} / ${subs.length}`;
-      const qSubs = subs.filter(s => s.provider !== 'antigravity');
-      const freeAvg = qSubs.length ? Math.round(qSubs.reduce((a, s) => a + Math.max(0, 100 - Number(s.utilization_pct || 0)), 0) / qSubs.length) : 100;
-      $('freePct').textContent = `${freeAvg}%`;
-
-      $('subs').innerHTML = subs.slice(0, 4).map(s => {
+      $('subs').innerHTML = subs.slice(0, 5).map(s => {
         const p = Math.max(0, Math.min(100, Math.round(s.utilization_pct || 0)));
         const name = String(s.name || 'PLAN').replace(/\s*\(\$\d+\)/, '').trim();
-        const prov = (s.provider || '').toLowerCase();
-        const isAgy = prov === 'antigravity';
-        const isLimit = !isAgy && p >= 90;
-        const ico = prov === 'claude' ? `<div class="ico claude">✦</div>` : isAgy ? `<div class="ico antigravity">A</div>` : `<div class="ico">${name.charAt(0).toUpperCase()}</div>`;
-        const lbl = isAgy ? 'LIVE' : isLimit ? 'LIMIT' : `${100 - p}% FREE`;
-        const lblCls = isAgy ? 'sub-pct ok' : isLimit ? 'sub-pct warn' : 'sub-pct';
-        const fillCls = isAgy ? 'fill good' : isLimit ? 'fill danger' : 'fill';
-        return `<div class="sub-card" onclick="openFull()"><div class="sub-top">${ico}<div class="sub-name">${name}</div><div class="${lblCls}">${lbl}</div></div><div class="track"><div class="${fillCls}" style="width:${isAgy ? Math.max(20, p) : p}%"></div></div></div>`;
-      }).join('') || `<div style="color:var(--muted);font-size:11px;text-align:center;padding:10px">NO TOOLS DETECTED</div>`;
+        const sv = sev(p);
+        let sub = `7D QUOTA | ${100 - p}% FREE`;
+        if (s.window_5h_pct != null && s.window_5h_remaining_min != null) {
+          sub = `5H ${s.window_5h_pct}% | RESETS ${fmtM(s.window_5h_remaining_min)}`;
+        } else if (p >= 90) {
+          sub = `LIMIT HIT | RESETS ${s.days_until_renewal}D`;
+        }
+        return `<div class="row" onclick="openFull()"><div class="r-top"><span class="r-name">${name}</span><span class="r-pct ${sv}">${p}%</span></div><div class="r-sub">${sub}</div><div class="track"><div class="fill ${sv}" style="width:${p}%"></div></div></div>`;
+      }).join('') || `<div style="padding:14px;text-align:center;color:var(--muted);font-size:10.5px">NO PROVIDERS DETECTED</div>`;
     }
     async function load() {
       const r = await fetch('/api/overview');

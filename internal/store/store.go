@@ -693,10 +693,14 @@ func (s *Store) Evaluate(scan scanner.Result, now time.Time) Evaluation {
 			utilPct = pct
 			extracted = round2(sub.MonthlyUSD * (float64(pct) / 100.0))
 		} else if hasCLI && sub.CLISource == "antigravity" {
-			reqs7d := cliSummary.Window7d.Requests
-			pct := int(math.Min(100, math.Round(float64(reqs7d)*4.0)))
-			if reqs7d > 0 && pct < 12 {
-				pct = 12
+			weeklyCap := 120.0
+			if cliSummary.ObservedBlockPeakUSD > 0 && cliSummary.ObservedBlockPeakUSD*7 > weeklyCap {
+				weeklyCap = cliSummary.ObservedBlockPeakUSD * 7
+			}
+			w7 := cliSummary.Window7d.CostUSD
+			pct := int(math.Round((w7 / weeklyCap) * 100))
+			if pct > 100 {
+				pct = 100
 			}
 			utilPct = pct
 			extracted = round2(sub.MonthlyUSD * (float64(pct) / 100.0))

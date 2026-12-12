@@ -67,16 +67,13 @@ func (m *dbusMenu) GetLayout(parentId int32, recursionDepth int32, propertyNames
 	rev := m.item.revision
 	m.item.mu.Unlock()
 
-	atLimit := 0
+	headerText := "UNBURN  LIVE QUOTAS"
 	for _, sub := range ov.Subscriptions {
-		if sub.Provider != "antigravity" && sub.UtilizationPct >= 90 {
-			atLimit++
+		if sub.Window5hPct != nil && sub.Window5hRemainingMin != nil {
+			nm := strings.ToUpper(strings.TrimSpace(strings.Split(sub.Name, "($")[0]))
+			headerText = fmt.Sprintf("%s  %d%% (5H)", nm, *sub.Window5hPct)
+			break
 		}
-	}
-	ready := len(ov.Subscriptions) - atLimit
-	headerText := fmt.Sprintf("UNBURN  %d/%d READY", ready, len(ov.Subscriptions))
-	if atLimit > 0 {
-		headerText = fmt.Sprintf("UNBURN  %d/%d READY (%d AT LIMIT)", ready, len(ov.Subscriptions), atLimit)
 	}
 
 	children := []dbus.Variant{
@@ -99,11 +96,11 @@ func (m *dbusMenu) GetLayout(parentId int32, recursionDepth int32, propertyNames
 			break
 		}
 		name := strings.ToUpper(strings.TrimSpace(strings.Split(sub.Name, "($")[0]))
-		status := fmt.Sprintf("%d%% FREE", 100-sub.UtilizationPct)
-		if sub.Provider == "antigravity" {
-			status = "LIVE"
+		status := fmt.Sprintf("%d%% USED", sub.UtilizationPct)
+		if sub.Window5hPct != nil {
+			status = fmt.Sprintf("%d%% 5H | %d%% 7D", *sub.Window5hPct, sub.UtilizationPct)
 		} else if sub.UtilizationPct >= 90 {
-			status = "LIMIT HIT"
+			status = fmt.Sprintf("%d%% LIMIT", sub.UtilizationPct)
 		}
 		children = append(children, dbus.MakeVariant(menuLayout{
 			ID: nextID,
@@ -327,15 +324,18 @@ func Start(srv *server.Server, dashURL string, stop <-chan struct{}) {
 
 		updateLabel := func() {
 			ov := srv.Overview()
-			atLim := 0
+			lbl := "UNBURN"
 			for _, sub := range ov.Subscriptions {
-				if sub.Provider != "antigravity" && sub.UtilizationPct >= 90 {
-					atLim++
+				if sub.Window5hPct != nil {
+					lbl = fmt.Sprintf("%d%%", *sub.Window5hPct)
+					break
 				}
 			}
-			lbl := fmt.Sprintf("%d/%d", len(ov.Subscriptions)-atLim, len(ov.Subscriptions))
+			if lbl == "UNBURN" && len(ov.Subscriptions) > 0 {
+				lbl = fmt.Sprintf("%d%%", ov.Subscriptions[0].UtilizationPct)
+			}
 			p.SetMust("org.kde.StatusNotifierItem", "XAyatanaLabel", lbl)
-			_ = conn.Emit(dbus.ObjectPath("/StatusNotifierItem"), "org.kde.StatusNotifierItem.XAyatanaNewLabel", lbl, "9/9 READY")
+			_ = conn.Emit(dbus.ObjectPath("/StatusNotifierItem"), "org.kde.StatusNotifierItem.XAyatanaNewLabel", lbl, "100%")
 			item.bumpMenu()
 		}
 		updateLabel()

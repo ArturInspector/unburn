@@ -140,7 +140,6 @@ func ScanLocalLogs(opts Options) Result {
 			filepath.Join(home, ".gemini", "tmp"),
 		},
 		"antigravity": {
-			filepath.Join(home, ".gemini", "antigravity", "conversations"),
 			filepath.Join(home, ".gemini", "antigravity", "brain"),
 		},
 	}
@@ -835,34 +834,94 @@ func scanAntigravityDir(root string, cutoff time.Time, ps *parseStats) int {
 		return 0
 	}
 	count := 0
-	isBrain := filepath.Base(root) == "brain"
 	for _, entry := range entries {
-		if strings.HasPrefix(entry.Name(), ".") {
+		if !entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
 			continue
 		}
-		info, err := entry.Info()
-		if err != nil {
-			continue
-		}
-		if isBrain {
-			if !entry.IsDir() {
-				continue
-			}
-		} else if entry.IsDir() {
+		trPath := filepath.Join(root, entry.Name(), ".system_generated", "logs", "transcript.jsonl")
+		info, err := os.Stat(trPath)
+		if err != nil || info.ModTime().Before(cutoff) {
 			continue
 		}
 		count++
-		mt := info.ModTime()
-		if mt.Before(cutoff) {
-			continue
-		}
-		ps.records = append(ps.records, usageRecord{
-			source: "antigravity",
-			model:  "antigravity",
-			ts:     mt,
-		})
+		parseAntigravityTranscript(trPath, info, cutoff, ps)
 	}
 	return count
+}
+
+func parseAntigravityTranscript(path string, info os.FileInfo, cutoff time.Time, ps *parseStats) {
+	fileCacheMu.Lock()
+	cached, ok := fileCache[path]
+	fileCacheMu.Unlock()
+	if ok && cached.size == info.Size() && cached.modUnix == info.ModTime().UnixNano() {
+		for _, rec := range cached.records {
+			if !rec.ts.Before(cutoff) {
+				ps.records = append(ps.records, rec)
+			}
+		}
+		return
+	}
+
+	f, err := os.Open(path)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+
+	var localRecs []usageRecord
+	sc := newLineScanner(f)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if len(line) < 2 || line[0] != '{' || !strings.Contains(line, "PLANNER_RESPONSE") {
+			continue
+		}
+		var obj map[string]any
+		if json.Unmarshal([]byte(line), &obj) != nil {
+			continue
+		}
+		if t, _ := obj["type"].(string); t != "PLANNER_RESPONSE" {
+			continue
+		}
+		inTok := firstInt64(obj, "input_tokens")
+		outTok := firstInt64(obj, "output_tokens")
+		cacheRead := firstInt64(obj, "cache_read_tokens")
+		if inTok+outTok+cacheRead <= 0 {
+			continue
+		}
+		uncachedIn := inTok
+		if cacheRead > 0 && uncachedIn >= cacheRead {
+			uncachedIn -= cacheRead
+		}
+		model, _ := obj["model"].(string)
+		if model == "" {
+			model = "gemini-4"
+		}
+		ts := extractTimestamp(obj, info.ModTime())
+		localRecs = append(localRecs, usageRecord{
+			source:          "antigravity",
+			model:           model,
+			ts:              ts,
+			input:           uncachedIn,
+			output:          outTok,
+			cacheRead:       cacheRead,
+			costUSD:         pricing.EstimateCostUSD(model, uncachedIn, outTok, cacheRead, 0),
+			cacheSavingsUSD: pricing.EstimateCacheSavingsUSD(model, cacheRead),
+		})
+	}
+
+	fileCacheMu.Lock()
+	fileCache[path] = cachedFileParse{
+		modUnix: info.ModTime().UnixNano(),
+		size:    info.Size(),
+		records: localRecs,
+	}
+	fileCacheMu.Unlock()
+
+	for _, rec := range localRecs {
+		if !rec.ts.Before(cutoff) {
+			ps.records = append(ps.records, rec)
+		}
+	}
 }
 
 func max0(v int64) int64 {

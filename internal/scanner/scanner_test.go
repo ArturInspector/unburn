@@ -115,3 +115,36 @@ func TestGeminiCLIJSONLAndUpdateDeduplication(t *testing.T) {
 		t.Fatalf("expected 1 message_update dedup, got %d", gm.DeduplicatedSkipped)
 	}
 }
+
+func TestAntigravityTranscriptPlannerResponseParsing(t *testing.T) {
+	tmp := t.TempDir()
+	now := time.Date(2026, 12, 12, 14, 0, 0, 0, time.UTC)
+
+	agDir := filepath.Join(tmp, ".gemini", "antigravity", "brain", "conv-1", ".system_generated", "logs")
+	if err := os.MkdirAll(agDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	tCur := now.Add(-45 * time.Minute).Format(time.RFC3339)
+	tOld := now.Add(-36 * time.Hour).Format(time.RFC3339)
+
+	lines := "" +
+		`{"type":"PLANNER_RESPONSE","created_at":"` + tOld + `","model":"gemini-4-neon-high","input_tokens":1000000,"cache_read_tokens":500000,"output_tokens":100000}` + "\n" +
+		`{"type":"USER_INPUT","created_at":"` + tCur + `","text":"ignored"}` + "\n" +
+		`{"type":"PLANNER_RESPONSE","created_at":"` + tCur + `","model":"gemini-4-neon-high","input_tokens":2000000,"cache_read_tokens":1000000,"output_tokens":200000}` + "\n"
+
+	if err := os.WriteFile(filepath.Join(agDir, "transcript.jsonl"), []byte(lines), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	res := ScanLocalLogs(Options{HomeDir: tmp, Now: now})
+	ag := res.BySource["antigravity"]
+	if ag.Window5h.Requests != 1 {
+		t.Fatalf("expected 1 request in 5h window, got %d", ag.Window5h.Requests)
+	}
+	if ag.Window7d.Requests != 2 {
+		t.Fatalf("expected 2 requests in 7d window, got %d", ag.Window7d.Requests)
+	}
+	if ag.Window5h.CostUSD <= 0 || ag.Window7d.CostUSD <= ag.Window5h.CostUSD {
+		t.Fatalf("unexpected antigravity cost: 5h=%.4f 7d=%.4f", ag.Window5h.CostUSD, ag.Window7d.CostUSD)
+	}
+}

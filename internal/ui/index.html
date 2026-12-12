@@ -6,227 +6,206 @@
   <title>UNBURN</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <style>
     :root {
       --accent: #FF6A00;
-      --bg: #050505;
-      --surface: #141417;
-      --elevated: #1E1E23;
-      --border: #2A2A31;
-      --text: #F5F5F5;
-      --muted: #8A8A94;
-      --green: #34D399;
-      --red: #EF4444;
+      --bg: #09090B;
+      --surface: #0F0F12;
+      --elevated: #16161B;
+      --line: #1F1F26;
+      --line-strong: #2E2E38;
+      --text: #F2F2F4;
+      --muted: #8E8E9E;
+      --dim: #6A6A7A;
+      --ok: #22C55E;
+      --warn: #FF6A00;
+      --crit: #EF4444;
+      --font-display: "Bricolage Grotesque", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { height: 100%; }
     body {
-      font-family: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      font-family: var(--font-display);
       background: var(--bg);
       color: var(--text);
       -webkit-font-smoothing: antialiased;
       font-size: 14px;
-      line-height: 1.4;
+      line-height: 1.35;
     }
 
-    .app { display: grid; grid-template-columns: 224px 1fr; min-height: 100vh; }
+    .app { display: grid; grid-template-columns: 204px 1fr; min-height: 100vh; }
 
     .sidebar {
-      border-right: 1px solid #1C1C21;
-      padding: 22px 14px 18px;
+      border-right: 1px solid var(--line);
+      padding: 18px 12px 16px;
       display: flex;
       flex-direction: column;
-      background: #08080A;
+      background: #070709;
     }
     .brand {
       display: flex;
       align-items: center;
       gap: 9px;
-      padding: 4px 10px 24px;
-      font-size: 16px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      color: var(--text);
+      padding: 2px 8px 20px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 14px;
     }
-    .nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+    .brand-name {
+      font-family: var(--font-display);
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .brand-ver {
+      margin-left: auto;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--dim);
+    }
+    .nav { display: flex; flex-direction: column; gap: 2px; flex: 1; }
     .nav-item {
       display: flex;
       align-items: center;
-      gap: 11px;
-      padding: 10px 12px;
-      border-radius: 9px;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 3px;
       border: 1px solid transparent;
       background: transparent;
-      color: #B4B4BE;
-      font-size: 12px;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
       font-weight: 500;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.05em;
       text-transform: uppercase;
       cursor: pointer;
       text-align: left;
       width: 100%;
-      font-family: inherit;
-      transition: background 0.12s, color 0.12s;
     }
-    .nav-item:hover { color: var(--text); background: #141418; }
+    .nav-item:hover { color: var(--text); background: var(--surface); }
     .nav-item.active {
-      background: linear-gradient(90deg, rgba(255, 106, 0, 0.34), rgba(255, 106, 0, 0.16));
       color: var(--text);
-      border-color: rgba(255, 106, 0, 0.25);
+      background: var(--elevated);
+      border-color: var(--line-strong);
+      border-left: 2px solid var(--accent);
     }
-    .nav-item svg { width: 15px; height: 15px; opacity: 0.85; flex-shrink: 0; }
-    .nav-item.active svg { color: var(--accent); opacity: 1; }
-    .swap-pill {
+    .nav-item svg { width: 14px; height: 14px; flex-shrink: 0; }
+    .nav-item.active svg { color: var(--accent); }
+    .tag {
       margin-left: auto;
+      font-family: var(--font-mono);
       font-size: 9.5px;
-      font-weight: 700;
-      letter-spacing: 0.07em;
-      padding: 2px 6px;
-      border-radius: 4px;
-      background: rgba(255, 106, 0, 0.18);
-      border: 1px solid rgba(255, 106, 0, 0.42);
+      font-weight: 600;
+      padding: 1px 5px;
+      border-radius: 2px;
+      border: 1px solid rgba(255, 106, 0, 0.45);
       color: var(--accent);
     }
-    .sidebar-foot { padding-top: 12px; border-top: 1px solid #18181D; }
+    .sidebar-foot { padding-top: 12px; border-top: 1px solid var(--line); }
 
-    .main { padding: 28px 34px 44px; max-width: 1040px; width: 100%; }
+    .main { padding: 24px 32px 44px; max-width: 1060px; width: 100%; }
     .page-head {
       display: flex;
       justify-content: space-between;
-      align-items: center;
-      margin-bottom: 22px;
+      align-items: baseline;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 18px;
       gap: 12px;
     }
-    .page-title { font-size: 22px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
-    .head-actions { display: flex; align-items: center; gap: 10px; }
+    .page-title {
+      font-family: var(--font-display);
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+    .head-actions { display: flex; align-items: center; gap: 8px; }
 
     .seg {
       display: inline-flex;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 3px;
-      gap: 2px;
+      border: 1px solid var(--line-strong);
+      border-radius: 3px;
+      overflow: hidden;
     }
     .seg-btn {
-      background: transparent;
+      background: var(--surface);
       border: none;
+      border-right: 1px solid var(--line);
       color: var(--muted);
-      font-family: inherit;
-      font-size: 11.5px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      padding: 5px 11px;
-      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 6px 11px;
       cursor: pointer;
     }
-    .seg-btn:hover { color: var(--text); }
-    .seg-btn.active { background: var(--accent); color: #050505; }
+    .seg-btn:last-child { border-right: none; }
+    .seg-btn.active { background: var(--text); color: #050505; }
 
     .btn {
       background: var(--surface);
-      border: 1px solid var(--border);
+      border: 1px solid var(--line-strong);
       color: var(--text);
-      padding: 8px 14px;
-      border-radius: 8px;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
+      padding: 7px 12px;
+      border-radius: 3px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
       text-transform: uppercase;
       cursor: pointer;
-      font-family: inherit;
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      transition: background 0.12s, border-color 0.12s;
     }
-    .btn:hover { background: var(--elevated); border-color: #3a3a44; }
+    .btn:hover { background: var(--elevated); border-color: #444452; }
     .btn.primary { background: var(--accent); border-color: var(--accent); color: #050505; }
-    .btn.primary:hover { background: #ff7f24; }
-    .btn.sm { padding: 6px 10px; font-size: 10.5px; }
-    .btn.danger { color: var(--red); }
+    .btn.primary:hover { background: #ff7e24; }
+    .btn.sm { padding: 5px 9px; font-size: 10px; }
+    .btn.danger { color: var(--crit); }
 
-    .kpi-grid {
+    .telemetry-strip {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 12px;
-      margin-bottom: 16px;
-    }
-    .kpi {
+      border: 1px solid var(--line);
       background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px 18px;
+      margin-bottom: 14px;
     }
-    .kpi.clickable { cursor: pointer; transition: border-color 0.12s; }
-    .kpi.clickable:hover { border-color: rgba(255, 106, 0, 0.65); }
-    .kpi.highlight {
-      border-color: rgba(255, 106, 0, 0.72);
-      background: linear-gradient(180deg, rgba(255, 106, 0, 0.09) 0%, var(--surface) 100%);
+    .t-cell {
+      padding: 14px 16px;
+      border-right: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
     }
-    .kpi-val {
-      font-size: 24px;
-      font-weight: 700;
+    .t-cell:last-child { border-right: none; }
+    .t-cell.click { cursor: pointer; }
+    .t-cell.click:hover { background: var(--elevated); }
+    .t-k {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .t-v {
+      font-family: var(--font-mono);
+      font-size: 21px;
+      font-weight: 600;
       letter-spacing: -0.02em;
       font-variant-numeric: tabular-nums;
-      line-height: 1.12;
+      color: var(--text);
     }
-    .kpi.highlight .kpi-val { color: var(--accent); }
-    .kpi-label {
-      margin-top: 7px;
+    .t-v.accent { color: var(--accent); }
+    .t-sub {
+      font-family: var(--font-mono);
       font-size: 10.5px;
-      font-weight: 500;
-      letter-spacing: 0.06em;
+      color: var(--dim);
       text-transform: uppercase;
-      color: var(--muted);
-      display: flex;
-      align-items: center;
-      gap: 7px;
-    }
-    .pill {
-      display: inline-block;
-      background: var(--accent);
-      color: #050505;
-      font-size: 10px;
-      font-weight: 700;
-      padding: 1px 6px;
-      border-radius: 4px;
-      letter-spacing: 0.04em;
-    }
-
-    .chart-box {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px 18px 12px;
-      margin-bottom: 22px;
-    }
-    .chart-meta {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-      font-size: 10.5px;
-      font-weight: 600;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--muted);
-    }
-    .bars { display: grid; gap: 8px; align-items: end; height: 92px; }
-    .bar-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
-    .bar { width: 100%; border-radius: 4px 4px 2px 2px; background: var(--border); min-height: 5px; transition: height 0.25s ease; }
-    .bar.hot { background: var(--accent); }
-    .bar-labels { display: grid; gap: 8px; margin-top: 9px; }
-    .bar-lbl {
-      font-size: 10px;
-      font-weight: 500;
-      letter-spacing: 0.05em;
-      color: var(--muted);
-      text-align: center;
-      text-transform: uppercase;
-      font-variant-numeric: tabular-nums;
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .nudge {
@@ -234,120 +213,171 @@
       justify-content: space-between;
       align-items: center;
       gap: 14px;
-      background: linear-gradient(90deg, rgba(255, 106, 0, 0.14), rgba(20, 20, 23, 0.95));
-      border: 1px solid rgba(255, 106, 0, 0.42);
-      border-radius: 12px;
-      padding: 13px 16px;
+      border: 1px solid var(--line-strong);
+      border-left: 3px solid var(--accent);
+      background: var(--surface);
+      padding: 11px 14px;
       margin-bottom: 18px;
     }
-    .nudge-text { font-size: 12.5px; font-weight: 500; color: var(--text); }
+    .nudge-text { font-size: 13px; color: var(--text); }
     .nudge-text b { color: var(--accent); font-weight: 700; }
 
-    .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-    .section-title {
+    .sec-bar {
       display: flex;
+      justify-content: space-between;
       align-items: center;
-      gap: 9px;
-      font-size: 13px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
+      margin: 18px 0 8px;
     }
-    .count-pill {
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--text);
-      background: var(--elevated);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 2px 8px;
-      font-variant-numeric: tabular-nums;
+    .sec-title {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--muted);
     }
 
-    .sub-list { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: visible; }
-    .sub-row {
+    .matrix {
+      border: 1px solid var(--line);
+      background: var(--surface);
+    }
+    .m-head {
       display: grid;
-      grid-template-columns: 205px 1fr auto auto 28px;
+      grid-template-columns: 200px 1fr 1fr 126px 28px;
+      gap: 14px;
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--line);
+      background: #0B0B0E;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--dim);
+    }
+    .m-row {
+      display: grid;
+      grid-template-columns: 200px 1fr 1fr 126px 28px;
       align-items: center;
-      gap: 16px;
-      padding: 15px 18px;
-      border-bottom: 1px solid #1F1F26;
+      gap: 14px;
+      padding: 13px 14px;
+      border-bottom: 1px solid var(--line);
       position: relative;
     }
-    .sub-row:last-child { border-bottom: none; }
-    .sub-id { display: flex; align-items: center; gap: 12px; min-width: 0; }
-    .sub-ico {
-      width: 30px;
-      height: 30px;
-      border-radius: 7px;
+    .m-row:last-child { border-bottom: none; }
+    .m-row:hover { background: #121216; }
+    .m-row > .btn { width: 100%; justify-content: center; text-align: center; }
+
+    .prov { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .mono-mark {
+      width: 26px;
+      height: 26px;
+      border: 1px solid var(--line-strong);
       background: var(--elevated);
-      border: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
       flex-shrink: 0;
     }
-    .sub-ico.claude { background: rgba(255, 106, 0, 0.14); border-color: rgba(255, 106, 0, 0.35); color: var(--accent); }
-    .sub-ico.antigravity { background: rgba(52, 211, 153, 0.14); border-color: rgba(52, 211, 153, 0.35); color: var(--green); }
-    .sub-ico.higgsfield { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.35); color: #F87171; }
-    .sub-name {
-      font-size: 13px;
+    .mono-mark.claude { border-color: rgba(255, 106, 0, 0.5); color: var(--accent); }
+    .mono-mark.antigravity { border-color: rgba(34, 197, 94, 0.5); color: var(--ok); }
+    .mono-mark.higgsfield { border-color: rgba(239, 68, 68, 0.5); color: var(--crit); }
+    .prov-name {
+      font-family: var(--font-display);
+      font-size: 14px;
       font-weight: 700;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .sub-sub { font-size: 10.5px; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; margin-top: 2px; }
-    .sub-center { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
-    .sub-status {
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.05em;
+    .prov-tier {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted);
       text-transform: uppercase;
-      color: #D4D4DC;
+    }
+
+    .gauge { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+    .g-top {
       display: flex;
       justify-content: space-between;
-      gap: 10px;
+      align-items: baseline;
+      font-family: var(--font-mono);
+      font-size: 11px;
       font-variant-numeric: tabular-nums;
+      gap: 8px;
     }
-    .sub-status .warn { color: var(--red); }
-    .sub-status .ok { color: var(--green); }
-    .track { height: 5px; border-radius: 999px; background: var(--border); overflow: hidden; width: 100%; }
-    .fill { height: 100%; border-radius: 999px; background: var(--accent); transition: width 0.3s ease; }
-    .fill.danger { background: var(--red); }
-    .fill.good { background: var(--green); }
-    .fill.zero { background: #3A3A44; }
+    .g-pct { font-weight: 600; color: var(--text); }
+    .g-pct.ok { color: var(--ok); }
+    .g-pct.warn { color: var(--warn); }
+    .g-pct.crit { color: var(--crit); }
+    .g-meta { font-size: 10px; color: var(--muted); text-transform: uppercase; white-space: nowrap; }
+    .g-track {
+      height: 4px;
+      background: #1C1C23;
+      width: 100%;
+      position: relative;
+      overflow: hidden;
+    }
+    .g-fill { height: 100%; background: var(--ok); transition: width 0.25s ease; }
+    .g-fill.warn { background: var(--warn); }
+    .g-fill.crit { background: var(--crit); }
+    .g-fill.idle { background: #343440; }
+
+    .chart-wrap {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      padding: 14px 16px 10px;
+      margin-top: 16px;
+    }
+    .chart-top {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 10px;
+    }
+    .bars { display: grid; gap: 5px; align-items: end; height: 74px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+    .bar-col { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; }
+    .bar { width: 100%; background: #262630; min-height: 3px; }
+    .bar.hot { background: var(--accent); }
+    .bar-labels { display: grid; gap: 5px; margin-top: 6px; }
+    .bar-lbl {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--dim);
+      text-align: center;
+      text-transform: uppercase;
+    }
 
     .kebab-btn {
-      width: 26px;
-      height: 26px;
-      border-radius: 6px;
+      width: 24px;
+      height: 24px;
       border: 1px solid transparent;
       background: transparent;
       color: var(--muted);
       cursor: pointer;
+      font-size: 15px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 16px;
     }
-    .kebab-btn:hover { background: var(--elevated); color: var(--text); }
+    .kebab-btn:hover { background: var(--elevated); color: var(--text); border-color: var(--line-strong); }
     .menu {
       position: absolute;
-      right: 16px;
-      top: 48px;
-      background: #18181D;
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 5px;
-      min-width: 168px;
-      z-index: 50;
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.7);
+      right: 12px;
+      top: 44px;
+      background: #141419;
+      border: 1px solid var(--line-strong);
+      padding: 4px;
+      min-width: 160px;
+      z-index: 60;
       display: none;
     }
     .menu.open { display: block; }
@@ -358,68 +388,57 @@
       background: transparent;
       border: none;
       color: var(--text);
-      padding: 7px 10px;
-      border-radius: 6px;
-      font-size: 11px;
-      font-weight: 500;
-      letter-spacing: 0.04em;
+      padding: 7px 9px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
       text-transform: uppercase;
       cursor: pointer;
-      font-family: inherit;
       text-decoration: none;
     }
     .menu-item:hover { background: var(--elevated); }
-    .menu-item.danger { color: var(--red); }
+    .menu-item.danger { color: var(--crit); }
 
     .badge {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 3px 9px;
-      border-radius: 999px;
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
+      gap: 5px;
+      padding: 2px 7px;
+      border: 1px solid var(--line-strong);
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
       text-transform: uppercase;
-      border: 1px solid var(--border);
-      background: var(--elevated);
       color: var(--muted);
     }
-    .badge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
-    .badge.active { border-color: rgba(52, 211, 153, 0.35); color: var(--green); background: rgba(52, 211, 153, 0.08); }
-    .badge.active .dot { background: var(--green); }
-    .badge.underused { border-color: rgba(255, 106, 0, 0.38); color: var(--accent); background: rgba(255, 106, 0, 0.09); }
-    .badge.underused .dot { background: var(--accent); }
-    .badge.overpaying { border-color: rgba(239, 68, 68, 0.38); color: var(--red); background: rgba(239, 68, 68, 0.09); }
-    .badge.overpaying .dot { background: var(--red); }
+    .badge.ok { border-color: rgba(34, 197, 94, 0.4); color: var(--ok); }
+    .badge.warn { border-color: rgba(255, 106, 0, 0.45); color: var(--accent); }
+    .badge.crit { border-color: rgba(239, 68, 68, 0.45); color: var(--crit); }
 
     .view { display: none; }
     .view.active { display: block; }
     .panel {
+      border: 1px solid var(--line);
       background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 18px;
+      padding: 14px 16px;
       margin-bottom: 14px;
     }
     .kv-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 11px 0;
-      border-bottom: 1px solid #1F1F26;
-      font-size: 12.5px;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--line);
       gap: 12px;
     }
     .kv-row:last-child { border-bottom: none; }
-    .kv-row .k { color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; font-size: 11px; }
-    .kv-row .v { font-variant-numeric: tabular-nums; font-weight: 500; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #D4D4DC; }
+    .kv-row .k { font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .kv-row .v { font-family: var(--font-mono); font-size: 12px; color: var(--text); }
+    .mono { font-family: var(--font-mono); font-size: 11.5px; color: #CFCFD8; }
 
     .modal-bg {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.72);
+      background: rgba(0, 0, 0, 0.78);
       display: none;
       align-items: center;
       justify-content: center;
@@ -430,41 +449,41 @@
       width: 100%;
       max-width: 400px;
       background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 20px;
+      border: 1px solid var(--line-strong);
+      padding: 18px;
     }
-    .modal h3 { font-size: 14px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; margin-bottom: 14px; }
-    .field { margin-bottom: 12px; }
+    .modal h3 { font-family: var(--font-display); font-size: 16px; font-weight: 700; margin-bottom: 14px; }
+    .field { margin-bottom: 11px; }
     .field label {
       display: block;
-      font-size: 10.5px;
-      font-weight: 600;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
+      font-family: var(--font-mono);
+      font-size: 10px;
       color: var(--muted);
-      margin-bottom: 5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 4px;
     }
     input, select {
       width: 100%;
-      background: #0A0A0D;
-      border: 1px solid var(--border);
+      background: #070709;
+      border: 1px solid var(--line-strong);
       color: var(--text);
-      padding: 9px 11px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-family: inherit;
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 12px;
     }
     input:focus, select:focus { outline: none; border-color: var(--accent); }
-    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 
-    @media (max-width: 860px) {
+    @media (max-width: 900px) {
       .app { grid-template-columns: 1fr; }
-      .sidebar { flex-direction: row; align-items: center; border-right: none; border-bottom: 1px solid #1C1C21; padding: 12px; }
+      .sidebar { flex-direction: row; align-items: center; border-right: none; border-bottom: 1px solid var(--line); padding: 10px; }
+      .brand { border-bottom: none; margin-bottom: 0; padding: 0 10px 0 4px; }
       .nav { flex-direction: row; overflow-x: auto; }
       .sidebar-foot { display: none; }
-      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
-      .sub-row { grid-template-columns: 1fr; gap: 10px; }
+      .telemetry-strip { grid-template-columns: repeat(2, 1fr); }
+      .m-head { display: none; }
+      .m-row { grid-template-columns: 1fr; gap: 10px; }
     }
   </style>
 </head>
@@ -472,22 +491,23 @@
   <div class="app">
     <aside class="sidebar">
       <div class="brand">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="#FF6A00">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="#FF6A00">
           <path d="M12.9 2.2c.3 3.2-1.7 5.3-3.6 7.3-2 2-3.8 4-3.8 7a6.5 6.5 0 0 0 13 0c0-3.7-2.4-6.9-4-9-.3 1.5-1.2 2.5-2.3 2.9.8-2.5 1-5.6.7-8.2z"/>
         </svg>
-        <span>UNBURN</span>
+        <span class="brand-name">UNBURN</span>
+        <span class="brand-ver" id="brandVer">v0.5</span>
       </div>
       <nav class="nav">
         <button class="nav-item active" data-view="live" onclick="switchView('live')">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>
-          Live
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          Quotas
         </button>
         <button class="nav-item" data-view="swap" onclick="switchView('swap')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
-          Exchange <span class="swap-pill" id="navSwapPill">POOL</span>
+          Exchange <span class="tag" id="navSwapPill">POOL</span>
         </button>
         <button class="nav-item" data-view="plans" onclick="switchView('plans')">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="16" rx="1"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
           Plans
         </button>
         <button class="nav-item" data-view="autoburn" onclick="switchView('autoburn')">
@@ -506,56 +526,66 @@
     <main class="main">
       <section id="view-live" class="view active">
         <div class="page-head">
-          <h1 class="page-title">Live Quotas</h1>
+          <h1 class="page-title">Quota Monitor</h1>
           <div class="head-actions">
             <div class="seg" id="rangeSeg">
               <button class="seg-btn active" data-range="7" onclick="setRange(7)">7D</button>
-              <button class="seg-btn" data-range="30" onclick="setRange(30)">30D</button>
+              <button class="seg-btn" data-range="14" onclick="setRange(14)">14D</button>
             </div>
+            <button class="btn" onclick="rescanLocal()">Refresh</button>
             <button class="btn primary" onclick="switchView('swap')">Exchange ↗</button>
           </div>
         </div>
 
-        <div class="kpi-grid">
-          <div class="kpi highlight">
-            <div class="kpi-val" id="kReady">0 / 0</div>
-            <div class="kpi-label" id="kReadyLbl">Tools Ready</div>
+        <div class="telemetry-strip">
+          <div class="t-cell">
+            <span class="t-k">Active 5h Block</span>
+            <span class="t-v accent" id="tSessionVal">IDLE</span>
+            <span class="t-sub" id="tSessionSub">NO ACTIVE 5H SESSION</span>
           </div>
-          <div class="kpi">
-            <div class="kpi-val" id="kFree">0%</div>
-            <div class="kpi-label" id="kFreeLbl">Free Capacity</div>
+          <div class="t-cell">
+            <span class="t-k">Unused Weekly Quota</span>
+            <span class="t-v" id="tUnusedVal">0%</span>
+            <span class="t-sub" id="tUnusedSub">NO SPARE QUOTA</span>
           </div>
-          <div class="kpi clickable" onclick="switchView('swap')">
-            <div class="kpi-val" id="kSwapNet">+$0.00</div>
-            <div class="kpi-label">Exchange Credits <span class="pill" id="kPeersPill">0 ONLINE</span></div>
+          <div class="t-cell click" onclick="switchView('swap')">
+            <span class="t-k">Exchange Credits</span>
+            <span class="t-v" id="tSwapVal">+$0.00</span>
+            <span class="t-sub" id="tSwapSub">0 NODES ONLINE</span>
           </div>
-          <div class="kpi">
-            <div class="kpi-val" id="kActivity">0</div>
-            <div class="kpi-label" id="kActLbl">Events (7D)</div>
+          <div class="t-cell">
+            <span class="t-k" id="tTurnsLbl">7D Model Turns</span>
+            <span class="t-v" id="tTurnsVal">0</span>
+            <span class="t-sub" id="tTurnsSub">CLAUDE / CODEX / ANTIGRAVITY</span>
           </div>
         </div>
 
         <div id="nudgeBar"></div>
 
-        <div class="chart-box">
-          <div class="chart-meta">
-            <span>Daily AI Activity (Claude / Codex / Antigravity)</span>
-            <span id="chartPeakLbl">0 events</span>
+        <div class="sec-bar">
+          <span class="sec-title">Detected AI Providers (<span id="subCount">0</span>)</span>
+          <button class="btn sm" onclick="openSubModal()">+ Add Provider</button>
+        </div>
+
+        <div class="matrix">
+          <div class="m-head">
+            <span>Provider</span>
+            <span>Session / Live Window</span>
+            <span>7-Day Rolling Quota</span>
+            <span>Action</span>
+            <span></span>
+          </div>
+          <div id="liveMatrix"></div>
+        </div>
+
+        <div class="chart-wrap">
+          <div class="chart-top">
+            <span>Daily LLM Turns (Claude + Codex + Antigravity)</span>
+            <span id="chartPeakLbl">PEAK 0 / DAY</span>
           </div>
           <div class="bars" id="dailyBars"></div>
           <div class="bar-labels" id="dailyLabels"></div>
         </div>
-
-        <div class="section-head">
-          <div class="section-title">
-            Your AI Stack <span class="count-pill" id="subCount">0</span>
-          </div>
-          <div class="head-actions">
-            <button class="btn sm" onclick="rescanLocal()">Rescan</button>
-            <button class="btn sm" onclick="openSubModal()">+ Add Tool</button>
-          </div>
-        </div>
-        <div class="sub-list" id="liveSubList"></div>
       </section>
 
       <section id="view-swap" class="view">
@@ -564,32 +594,36 @@
           <div class="head-actions">
             <button class="btn" onclick="scanEnvKeys()">Scan API Keys</button>
             <button class="btn" onclick="exportSettlement()">Export Clearing Proof</button>
-            <button class="btn primary" onclick="openPeerModal()">+ Add Partner Node</button>
+            <button class="btn primary" onclick="openPeerModal()">+ Connect Node</button>
           </div>
         </div>
 
-        <div class="kpi-grid">
-          <div class="kpi highlight">
-            <div class="kpi-val" id="swEarned">$0.0000</div>
-            <div class="kpi-label">Credits Earned</div>
+        <div class="telemetry-strip">
+          <div class="t-cell">
+            <span class="t-k">Credits Earned</span>
+            <span class="t-v accent" id="swEarned">$0.0000</span>
+            <span class="t-sub">RECEIVABLE BALANCE</span>
           </div>
-          <div class="kpi">
-            <div class="kpi-val" id="swNetted">$0.0000</div>
-            <div class="kpi-label">Matched 0% Fee</div>
+          <div class="t-cell">
+            <span class="t-k">Matched 0% Fee</span>
+            <span class="t-v" id="swNetted">$0.0000</span>
+            <span class="t-sub">BILATERAL NETTING</span>
           </div>
-          <div class="kpi">
-            <div class="kpi-val" id="swNet">+$0.0000</div>
-            <div class="kpi-label">Net Credits</div>
+          <div class="t-cell">
+            <span class="t-k">Net Clearing</span>
+            <span class="t-v" id="swNet">+$0.0000</span>
+            <span class="t-sub">CURRENT POSITION</span>
           </div>
-          <div class="kpi">
-            <div class="kpi-val" id="swVouchers">0</div>
-            <div class="kpi-label">Pending Batches</div>
+          <div class="t-cell">
+            <span class="t-k">Pending Batches</span>
+            <span class="t-v" id="swVouchers">0</span>
+            <span class="t-sub">READY TO SETTLE</span>
           </div>
         </div>
 
         <div class="panel">
-          <div class="section-head">
-            <div class="section-title" style="font-size:12px">Use Exchange Credits (/v1/chat/completions)</div>
+          <div class="sec-bar" style="margin-top:0">
+            <span class="sec-title">Route Request Via Exchange (/v1/chat/completions)</span>
             <span class="mono" id="swRouteMeta" style="color:var(--muted)">Instant clearing | Keys stay local</span>
           </div>
           <div style="display:grid;grid-template-columns:190px 1fr auto;gap:8px;margin-bottom:10px">
@@ -602,20 +636,20 @@
             <input id="swPrompt" placeholder="Route a request using exchange credits..." value="Say hi in 5 words." />
             <button class="btn primary" onclick="runSwapTest()">Run Request</button>
           </div>
-          <pre id="swOut" class="mono" style="display:none;background:#0A0A0D;border:1px solid var(--border);border-radius:8px;padding:10px;white-space:pre-wrap;max-height:160px;overflow:auto"></pre>
+          <pre id="swOut" class="mono" style="display:none;background:#070709;border:1px solid var(--line);padding:10px;white-space:pre-wrap;max-height:160px;overflow:auto"></pre>
         </div>
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
           <div class="panel" style="margin-bottom:0">
-            <div class="section-head">
-              <div class="section-title" style="font-size:12px">Your Unused API Supply</div>
+            <div class="sec-bar" style="margin-top:0">
+              <span class="sec-title">Your Unused Supply</span>
               <button class="btn sm" onclick="openOfferModal()">+ List Unused</button>
             </div>
             <div id="swOffers"></div>
           </div>
           <div class="panel" style="margin-bottom:0">
-            <div class="section-head">
-              <div class="section-title" style="font-size:12px">Available Liquidity</div>
+            <div class="sec-bar" style="margin-top:0">
+              <span class="sec-title">Available Liquidity</span>
             </div>
             <div id="swPeers"></div>
           </div>
@@ -625,7 +659,7 @@
           <div class="kv-row">
             <span class="k">Exchange Network Relay</span>
             <div style="display:flex;gap:6px;align-items:center">
-              <span class="badge" id="swRelayBadge"><span class="dot"></span>OFFLINE</span>
+              <span class="badge" id="swRelayBadge">OFFLINE</span>
               <input id="swRelayUrl" placeholder="ws://127.0.0.1:4243/ws" style="width:220px;padding:5px 8px;font-size:11px" />
               <button class="btn sm" onclick="connectRelay()">Connect</button>
             </div>
@@ -648,8 +682,8 @@
         </div>
 
         <div class="panel">
-          <div class="section-head">
-            <div class="section-title" style="font-size:12px">Exchange Ledger</div>
+          <div class="sec-bar" style="margin-top:0">
+            <span class="sec-title">Exchange Ledger</span>
           </div>
           <div id="swLedger"></div>
         </div>
@@ -664,12 +698,21 @@
           </div>
         </div>
         <div class="panel" id="plansSummary"></div>
-        <div class="sub-list" id="fullSubList"></div>
+        <div class="matrix">
+          <div class="m-head">
+            <span>Plan</span>
+            <span>Live Window</span>
+            <span>7-Day Usage</span>
+            <span>Billing</span>
+            <span></span>
+          </div>
+          <div id="fullMatrix"></div>
+        </div>
       </section>
 
       <section id="view-autoburn" class="view">
         <div class="page-head">
-          <h1 class="page-title">Auto-Burn</h1>
+          <h1 class="page-title">Auto-Burn Queue</h1>
           <button class="btn primary" onclick="openTaskModal()">+ Add Task</button>
         </div>
         <div class="panel" id="queuePanel"></div>
@@ -687,14 +730,14 @@
 
   <div class="modal-bg" id="subModal" onclick="if(event.target===this)closeSubModal()">
     <div class="modal">
-      <h3 id="subModalTitle">Add Plan</h3>
+      <h3 id="subModalTitle">Add Provider</h3>
       <div class="field" id="presetField">
         <label>Preset</label>
         <select id="presetSelect" onchange="applyPreset()"></select>
       </div>
       <div class="field">
         <label>Name</label>
-        <input id="subName" placeholder="HIGGSFIELD PLUS" />
+        <input id="subName" placeholder="Higgsfield Plus" />
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <div class="field">
@@ -729,6 +772,7 @@
         <select id="taskTarget">
           <option value="claude">Claude Code</option>
           <option value="codex">Codex CLI</option>
+          <option value="antigravity">Antigravity</option>
           <option value="gemini">Gemini CLI</option>
         </select>
       </div>
@@ -749,7 +793,7 @@
 
   <div class="modal-bg" id="offerModal" onclick="if(event.target===this)closeOfferModal()">
     <div class="modal">
-      <h3>Share Unused API Credits</h3>
+      <h3>List Unused API Supply</h3>
       <div class="field">
         <label>Provider</label>
         <select id="offerProv">
@@ -776,21 +820,21 @@
       </div>
       <div class="modal-actions">
         <button class="btn" onclick="closeOfferModal()">Cancel</button>
-        <button class="btn primary" onclick="saveOffer()">Enable Share</button>
+        <button class="btn primary" onclick="saveOffer()">Enable Supply</button>
       </div>
     </div>
   </div>
 
   <div class="modal-bg" id="peerModal" onclick="if(event.target===this)closePeerModal()">
     <div class="modal">
-      <h3>Connect Swap Peer</h3>
+      <h3>Connect Exchange Node</h3>
       <div class="field">
-        <label>Peer Unburn URL</label>
+        <label>Partner Node URL</label>
         <input id="peerUrl" placeholder="http://127.0.0.1:4243" />
       </div>
       <div class="field">
         <label>Label (optional)</label>
-        <input id="peerName" placeholder="Alex Anthropic Node" />
+        <input id="peerName" placeholder="Alex Anthropic Pool" />
       </div>
       <div class="modal-actions">
         <button class="btn" onclick="closePeerModal()">Cancel</button>
@@ -820,6 +864,19 @@
       return `${MONTHS[m] || ''} ${d}`;
     }
 
+    function fmtMins(m) {
+      if (m == null) return '';
+      const h = Math.floor(m / 60);
+      const r = m % 60;
+      return h > 0 ? `${h}H ${r}M` : `${r}M`;
+    }
+
+    function sevClass(pct) {
+      if (pct >= 85) return 'crit';
+      if (pct >= 60) return 'warn';
+      return 'ok';
+    }
+
     function switchView(name) {
       document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === name));
       document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
@@ -835,7 +892,7 @@
 
     function jumpToOffer(provider) {
       switchView('swap');
-      const map = { claude: 'anthropic', openai: 'openai', gemini: 'gemini' };
+      const map = { claude: 'anthropic', openai: 'openai', gemini: 'gemini', antigravity: 'gemini' };
       if (map[provider]) $('offerProv').value = map[provider];
       openOfferModal();
     }
@@ -846,18 +903,15 @@
       if (state) render();
     }
 
-    function providerIcon(sub) {
+    function providerMark(sub) {
       const p = (sub.provider || '').toLowerCase();
-      if (p === 'claude') {
-        return `<div class="sub-ico claude"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/></svg></div>`;
-      }
-      if (p === 'antigravity') return `<div class="sub-ico antigravity">A</div>`;
-      if (p === 'higgsfield') return `<div class="sub-ico higgsfield">H</div>`;
-      if (p === 'runway') return `<div class="sub-ico">R</div>`;
-      if (p === 'openai') return `<div class="sub-ico">O</div>`;
-      if (p === 'gemini') return `<div class="sub-ico">G</div>`;
-      if (p === 'cursor') return `<div class="sub-ico">C</div>`;
-      return `<div class="sub-ico">${(sub.name || '?').trim().charAt(0).toUpperCase()}</div>`;
+      if (p === 'claude') return `<div class="mono-mark claude">CL</div>`;
+      if (p === 'antigravity') return `<div class="mono-mark antigravity">AG</div>`;
+      if (p === 'higgsfield') return `<div class="mono-mark higgsfield">HF</div>`;
+      if (p === 'openai') return `<div class="mono-mark">CX</div>`;
+      if (p === 'runway') return `<div class="mono-mark">RW</div>`;
+      if (p === 'cursor') return `<div class="mono-mark">CR</div>`;
+      return `<div class="mono-mark">${(sub.name || '?').trim().slice(0, 2).toUpperCase()}</div>`;
     }
 
     function cleanName(name) {
@@ -869,77 +923,87 @@
       return state.scan.by_source[sub.cli_source] || null;
     }
 
-    function renderSubRows(targetId, subs, showPriceMode) {
+    function renderMatrix(targetId, subs, billingMode) {
       const el = $(targetId);
       if (!subs || subs.length === 0) {
-        el.innerHTML = `<div style="padding:26px;text-align:center;color:var(--muted);font-size:12px;letter-spacing:0.04em;text-transform:uppercase">No AI tools detected yet</div>`;
+        el.innerHTML = `<div style="padding:24px;text-align:center;color:var(--muted);font-family:var(--font-mono);font-size:11px">NO PROVIDERS DETECTED</div>`;
         return;
       }
       el.innerHTML = subs.map(s => {
-        const pct = Math.max(0, Math.min(100, Number(s.utilization_pct || 0)));
-        const freePct = Math.max(0, 100 - pct);
         const src = sourceStats(s);
-        const isAgy = s.provider === 'antigravity';
-        const atLimit = !isAgy && pct >= 90;
+        const w7Pct = Math.max(0, Math.min(100, Number(s.utilization_pct || 0)));
+        const w7Sev = sevClass(w7Pct);
+        const reqs7d = src?.window_7d?.requests || 0;
 
-        let leftStatus = `${pct}% USED`;
-        let rightStatus = `${freePct}% FREE`;
-        let fillCls = pct === 0 ? 'fill zero' : 'fill';
-        if (atLimit) {
-          leftStatus = `<span class="warn">${pct}% LIMIT HIT</span>`;
-          rightStatus = `RESETS IN ${s.days_until_renewal}D`;
-          fillCls = 'fill danger';
-        } else if (isAgy) {
-          const s7 = src?.window_7d?.requests || 0;
-          const s30 = src?.window_30d?.requests || 0;
-          leftStatus = `<span class="ok">ACTIVE</span>`;
-          rightStatus = `${fmtInt(s7)} SESSIONS (7D) / ${fmtInt(s30)} (30D)`;
-          fillCls = 'fill good';
+        let g1Pct = 0;
+        let g1Left = 'IDLE';
+        let g1Right = 'NO 5H BLOCK';
+        let g1FillCls = 'g-fill idle';
+        let g1PctCls = 'g-pct';
+
+        if (s.window_5h_pct != null && s.window_5h_remaining_min != null) {
+          g1Pct = Math.max(0, Math.min(100, Number(s.window_5h_pct)));
+          const sv = sevClass(g1Pct);
+          g1Left = `${g1Pct}% 5H`;
+          g1Right = `RESETS ${fmtMins(s.window_5h_remaining_min)}`;
+          g1FillCls = `g-fill ${sv}`;
+          g1PctCls = `g-pct ${sv}`;
+        } else if (src?.live_quota) {
+          g1Pct = Math.max(0, Math.min(100, Math.round(src.live_quota.used_percent || 0)));
+          const sv = sevClass(g1Pct);
+          g1Left = `${g1Pct}% LIVE`;
+          g1Right = `RESETS ${s.days_until_renewal}D`;
+          g1FillCls = `g-fill ${sv}`;
+          g1PctCls = `g-pct ${sv}`;
         } else if (s.detected_credits_raw) {
-          leftStatus = s.detected_credits_raw;
-          rightStatus = `${s.days_until_renewal}D LEFT`;
-        } else {
-          rightStatus = `${freePct}% FREE | ${s.days_until_renewal}D`;
+          g1Pct = w7Pct;
+          const sv = sevClass(g1Pct);
+          g1Left = s.detected_credits_raw;
+          g1Right = `${s.days_until_renewal}D LEFT`;
+          g1FillCls = `g-fill ${sv}`;
+          g1PctCls = `g-pct ${sv}`;
         }
 
-        let subtitle = '';
-        if (showPriceMode) {
-          subtitle = s.auto_detected ? `${fmtIntUSD(s.monthly_usd)}/MO (EST)` : `${fmtIntUSD(s.monthly_usd)}/MO`;
-        } else if (s.monthly_usd > 0 && !s.auto_detected) {
-          subtitle = `${fmtIntUSD(s.monthly_usd)}/MO`;
+        let tierText = 'LOCAL';
+        if (billingMode) {
+          tierText = s.auto_detected ? `${fmtIntUSD(s.monthly_usd)}/MO EST` : `${fmtIntUSD(s.monthly_usd)}/MO`;
         } else if (src?.live_quota?.plan_type) {
-          subtitle = src.live_quota.plan_type.toUpperCase();
-        } else {
-          subtitle = 'LOCAL';
+          tierText = src.live_quota.plan_type.toUpperCase();
+        } else if (s.monthly_usd > 0 && !s.auto_detected) {
+          tierText = `${fmtIntUSD(s.monthly_usd)}/MO`;
         }
 
-        let actionBtn = '';
-        if (showPriceMode) {
-          actionBtn = `<button class="btn sm" onclick="openEditSub('${s.id}')">Set $</button>`;
-        } else if (atLimit) {
-          actionBtn = `<button class="btn primary sm" onclick="jumpToSwapModel('${s.provider}')">Get Credits ↗</button>`;
-        } else if (isAgy) {
-          actionBtn = `<span class="badge active"><span class="dot"></span>LIVE</span>`;
-        } else if (pct < 75) {
-          actionBtn = `<button class="btn sm" onclick="jumpToOffer('${s.provider}')">Convert</button>`;
+        let actionHtml = '';
+        if (billingMode) {
+          actionHtml = `<button class="btn sm" onclick="openEditSub('${s.id}')">Set Price</button>`;
+        } else if (g1Pct >= 85 || w7Pct >= 90) {
+          actionHtml = `<button class="btn primary sm" onclick="jumpToSwapModel('${s.provider}')">Get Credits</button>`;
+        } else if (w7Pct <= 65) {
+          actionHtml = `<button class="btn sm" onclick="jumpToOffer('${s.provider}')">Convert</button>`;
         } else {
-          actionBtn = `<button class="btn sm" onclick="switchView('swap')">Exchange</button>`;
+          actionHtml = `<button class="btn sm" onclick="switchView('swap')">Exchange</button>`;
         }
+
+        const w7Right = reqs7d > 0 ? `${fmtInt(reqs7d)} TURNS` : `${100 - w7Pct}% FREE`;
 
         return `
-          <div class="sub-row">
-            <div class="sub-id">
-              ${providerIcon(s)}
+          <div class="m-row">
+            <div class="prov">
+              ${providerMark(s)}
               <div style="min-width:0">
-                <div class="sub-name">${cleanName(s.name)}</div>
-                <div class="sub-sub">${subtitle}</div>
+                <div class="prov-name">${cleanName(s.name)}</div>
+                <div class="prov-tier">${tierText}</div>
               </div>
             </div>
-            <div class="sub-center">
-              <div class="sub-status"><span>${leftStatus}</span><span>${rightStatus}</span></div>
-              <div class="track"><div class="${fillCls}" style="width:${isAgy ? Math.max(18, pct) : pct}%"></div></div>
+            <div class="gauge">
+              <div class="g-top"><span class="${g1PctCls}">${g1Left}</span><span class="g-meta">${g1Right}</span></div>
+              <div class="g-track"><div class="${g1FillCls}" style="width:${g1Pct}%"></div></div>
             </div>
-            <div>${actionBtn}</div>
+            <div class="gauge">
+              <div class="g-top"><span class="g-pct ${w7Sev}">${w7Pct}% USED</span><span class="g-meta">${w7Right}</span></div>
+              <div class="g-track"><div class="g-fill ${w7Pct === 0 ? 'idle' : w7Sev}" style="width:${w7Pct}%"></div></div>
+            </div>
+            <div>${actionHtml}</div>
             <div>
               <button class="kebab-btn" onclick="toggleMenu(event, '${s.id}')" title="Actions">⋮</button>
               <div class="menu ${openMenuId === s.id ? 'open' : ''}" id="menu-${s.id}">
@@ -958,15 +1022,14 @@
       const list = (days || []).slice(-count);
       const max = Math.max(1, ...list.map(d => Number(d.requests || 0)));
       const avg = list.reduce((a, d) => a + Number(d.requests || 0), 0) / Math.max(1, list.length);
-      const total = list.reduce((a, d) => a + Number(d.requests || 0), 0);
-      $('chartPeakLbl').textContent = `${fmtInt(total)} events in ${count}d`;
+      $('chartPeakLbl').textContent = `PEAK ${fmtInt(max)} TURNS / DAY`;
       $('dailyBars').style.gridTemplateColumns = `repeat(${list.length || 1}, minmax(0, 1fr))`;
       $('dailyLabels').style.gridTemplateColumns = `repeat(${list.length || 1}, minmax(0, 1fr))`;
       $('dailyBars').innerHTML = list.map(d => {
         const val = Number(d.requests || 0);
-        const h = val > 0 ? Math.max(10, Math.round((val / max) * 84)) : 6;
-        const isHot = val > 0 && val >= avg * 0.85;
-        return `<div class="bar-col" title="${d.date}: ${fmtInt(val)} events"><div class="bar ${isHot ? 'hot' : ''}" style="height:${h}px"></div></div>`;
+        const h = val > 0 ? Math.max(6, Math.round((val / max) * 66)) : 3;
+        const isHot = val > 0 && val >= avg * 0.9;
+        return `<div class="bar-col" title="${d.date}: ${fmtInt(val)} turns"><div class="bar ${isHot ? 'hot' : ''}" style="height:${h}px"></div></div>`;
       }).join('');
       $('dailyLabels').innerHTML = list.map((d, i) => {
         const show = count === 7 || i % 2 === 0;
@@ -976,66 +1039,76 @@
 
     function render() {
       const subs = state.subscriptions || [];
-      const atLimitCount = subs.filter(s => s.provider !== 'antigravity' && s.utilization_pct >= 90).length;
-      const readyCount = Math.max(0, subs.length - atLimitCount);
-      $('kReady').textContent = `${readyCount} / ${subs.length}`;
-      $('kReadyLbl').textContent = atLimitCount > 0 ? `${atLimitCount} AT LIMIT` : 'ALL TOOLS READY';
+      $('brandVer').textContent = 'v' + (state.version || '0.5');
+      $('subCount').textContent = subs.length;
 
-      const quotaSubs = subs.filter(s => s.provider !== 'antigravity');
-      const avgFree = quotaSubs.length
-        ? Math.round(quotaSubs.reduce((a, s) => a + Math.max(0, 100 - Number(s.utilization_pct || 0)), 0) / quotaSubs.length)
-        : 100;
-      $('kFree').textContent = `${avgFree}%`;
-      $('kFreeLbl').textContent = 'AVG FREE QUOTA';
+      const active5h = subs
+        .filter(s => s.window_5h_pct != null && s.window_5h_remaining_min != null)
+        .sort((a, b) => Number(b.window_5h_pct) - Number(a.window_5h_pct))[0];
+      if (active5h) {
+        $('tSessionVal').textContent = `${active5h.window_5h_pct}%`;
+        $('tSessionSub').textContent = `${cleanName(active5h.name)} RESETS ${fmtMins(active5h.window_5h_remaining_min)}`;
+      } else {
+        $('tSessionVal').textContent = 'IDLE';
+        $('tSessionSub').textContent = 'NO ACTIVE 5H SESSION';
+      }
+
+      const spare = subs
+        .filter(s => s.utilization_pct <= 70)
+        .sort((a, b) => Number(a.utilization_pct) - Number(b.utilization_pct))[0];
+      if (spare) {
+        const free = 100 - Math.round(spare.utilization_pct || 0);
+        $('tUnusedVal').textContent = `${free}% FREE`;
+        $('tUnusedSub').textContent = `${cleanName(spare.name)} AVAILABLE`;
+      } else {
+        $('tUnusedVal').textContent = '0% FREE';
+        $('tUnusedSub').textContent = 'ALL QUOTAS ACTIVE';
+      }
 
       const sw = state.swap || { net_usd: 0, peers: [] };
       const netPrefix = sw.net_usd >= 0 ? '+$' : '-$';
-      $('kSwapNet').textContent = netPrefix + numFmt2.format(Math.abs(Number(sw.net_usd || 0)));
+      $('tSwapVal').textContent = netPrefix + numFmt2.format(Math.abs(Number(sw.net_usd || 0)));
       const pCount = (sw.peers || []).length;
-      $('kPeersPill').textContent = `${pCount} ONLINE`;
+      $('tSwapSub').textContent = `${pCount} NODES ONLINE`;
       $('navSwapPill').textContent = pCount > 0 ? `${pCount} LIVE` : 'POOL';
 
-      const unusedHero = subs.find(s => s.provider !== 'antigravity' && s.utilization_pct <= 60);
-      const limitHero = subs.find(s => s.provider !== 'antigravity' && s.utilization_pct >= 90);
-      if (unusedHero) {
-        const free = 100 - Math.round(unusedHero.utilization_pct || 0);
-        const nm = cleanName(unusedHero.name);
-        const alt = unusedHero.provider === 'higgsfield' ? 'Claude or GPT' : 'Higgsfield, Runway, or GPT';
+      const daysSlice = (state.scan.daily_14d || []).slice(-(activeRange === 7 ? 7 : 14));
+      const turnsSum = daysSlice.reduce((a, d) => a + Number(d.requests || 0), 0);
+      $('tTurnsVal').textContent = fmtInt(turnsSum);
+      $('tTurnsLbl').textContent = `${activeRange}D Model Turns`;
+
+      const limitHit = subs.find(s => s.utilization_pct >= 90);
+      if (spare) {
+        const free = 100 - Math.round(spare.utilization_pct || 0);
+        const nm = cleanName(spare.name);
+        const alt = spare.provider === 'higgsfield' ? 'Claude or GPT' : 'Higgsfield, Runway, or GPT';
         $('nudgeBar').innerHTML = `
           <div class="nudge">
             <div class="nudge-text">You have <b>${free}% unused on ${nm}</b> — need ${alt} credits instead?</div>
-            <button class="btn primary sm" onclick="jumpToOffer('${unusedHero.provider}')">Convert in Exchange ↗</button>
+            <button class="btn primary sm" onclick="jumpToOffer('${spare.provider}')">Convert in Exchange ↗</button>
           </div>
         `;
-      } else if (limitHero) {
-        const nm = cleanName(limitHero.name);
+      } else if (limitHit) {
+        const nm = cleanName(limitHit.name);
         $('nudgeBar').innerHTML = `
           <div class="nudge">
-            <div class="nudge-text"><b>${nm}</b> is at ${limitHero.utilization_pct}% limit — route overflow through Exchange without upgrading.</div>
-            <button class="btn primary sm" onclick="jumpToSwapModel('${limitHero.provider}')">Get Credits ↗</button>
+            <div class="nudge-text"><b>${nm}</b> hit ${limitHit.utilization_pct}% limit — pull spare capacity from Exchange without upgrading.</div>
+            <button class="btn primary sm" onclick="jumpToSwapModel('${limitHit.provider}')">Get Credits ↗</button>
           </div>
         `;
       } else {
         $('nudgeBar').innerHTML = '';
       }
 
-      const sources = Object.values(state.scan.by_source || {});
-      const act7 = sources.reduce((a, src) => a + Number(src.window_7d?.requests || 0), 0);
-      const act30 = sources.reduce((a, src) => a + Number(src.window_30d?.requests || 0), 0);
-      $('kActivity').textContent = fmtInt(activeRange === 7 ? act7 : act30);
-      $('kActLbl').textContent = `ACTIVITY (${activeRange}D)`;
-      $('subCount').textContent = subs.length;
-
+      renderMatrix('liveMatrix', subs, false);
+      renderMatrix('fullMatrix', subs, true);
       renderChart(state.scan.daily_14d);
-      renderSubRows('liveSubList', subs, false);
-      renderSubRows('fullSubList', subs, true);
 
       const confirmedSubs = subs.filter(s => !s.auto_detected);
       const confirmedTotal = confirmedSubs.reduce((a, s) => a + Number(s.monthly_usd || 0), 0);
       $('plansSummary').innerHTML = `
         <div class="kv-row"><span class="k">Confirmed Monthly Spend</span><span class="v">${fmtUSD(confirmedTotal)} / MO</span></div>
-        <div class="kv-row"><span class="k">Tracked Tools</span><span class="v">${subs.length} (${confirmedSubs.length} confirmed)</span></div>
-        <div class="kv-row"><span class="k">Tip</span><span class="v" style="color:var(--muted)">Click Set $ on any tool to enter your real plan price</span></div>
+        <div class="kv-row"><span class="k">Detected Providers</span><span class="v">${subs.length} (${confirmedSubs.length} confirmed)</span></div>
       `;
 
       if (state.swap) {
@@ -1048,19 +1121,19 @@
         if ($('swTrustMode')) $('swTrustMode').value = sw.trust_mode || 'mutual_credit';
         if ($('swRelayUrl') && document.activeElement !== $('swRelayUrl')) $('swRelayUrl').value = sw.relay_url || '';
         if ($('swRelayBadge')) {
-          $('swRelayBadge').className = 'badge ' + (sw.relay_connected ? 'active' : '');
-          $('swRelayBadge').innerHTML = `<span class="dot"></span>${sw.relay_connected ? 'ONLINE' : 'OFFLINE'}`;
+          $('swRelayBadge').className = 'badge ' + (sw.relay_connected ? 'ok' : '');
+          $('swRelayBadge').textContent = sw.relay_connected ? 'ONLINE' : 'OFFLINE';
         }
 
         $('swOffers').innerHTML = (sw.offers && sw.offers.length) ? sw.offers.map(o => `
           <div class="kv-row">
             <div>
-              <div style="font-weight:700;text-transform:uppercase;font-size:11.5px">${o.provider} <span style="color:var(--accent)">${Number(o.rate_multiplier || 1).toFixed(2)}x</span></div>
-              <div class="mono" style="color:var(--muted);font-size:11px">${o.key_hint || 'local'} | cap $${o.daily_cap_usd}/d</div>
+              <div class="mono" style="color:var(--text);font-weight:600">${o.provider.toUpperCase()} <span style="color:var(--accent)">${Number(o.rate_multiplier || 1).toFixed(2)}x</span></div>
+              <div class="mono" style="color:var(--muted);font-size:10.5px">${o.key_hint || 'local'} | cap $${o.daily_cap_usd}/d</div>
             </div>
-            <span class="badge ${o.share_enabled ? 'active' : 'underused'}"><span class="dot"></span>${o.share_enabled ? 'SHARING' : 'LOCAL ONLY'}</span>
+            <span class="badge ${o.share_enabled ? 'ok' : 'warn'}">${o.share_enabled ? 'ACTIVE' : 'PAUSED'}</span>
           </div>
-        `).join('') : `<div style="color:var(--muted);font-size:11.5px;text-transform:uppercase">No API providers shared yet.</div>`;
+        `).join('') : `<div class="mono" style="color:var(--muted)">No API supply listed yet.</div>`;
 
         $('swPeers').innerHTML = (sw.peers && sw.peers.length) ? sw.peers.map(p => {
           const provs = (p.offered_providers || []).map(pr => {
@@ -1070,46 +1143,46 @@
           return `
           <div class="kv-row">
             <div>
-              <div style="font-weight:700;text-transform:uppercase;font-size:11.5px">${p.name}</div>
-              <div class="mono" style="color:var(--muted);font-size:11px">${p.address.slice(0,10)}... | ${provs}</div>
+              <div class="mono" style="color:var(--text);font-weight:600">${p.name}</div>
+              <div class="mono" style="color:var(--muted);font-size:10.5px">${p.address.slice(0,10)}... | ${provs}</div>
             </div>
             <button class="btn danger sm" onclick="removePeer('${p.id}')">Drop</button>
           </div>
         `;
-        }).join('') : `<div style="color:var(--muted);font-size:11.5px;text-transform:uppercase">No peers connected yet.</div>`;
+        }).join('') : `<div class="mono" style="color:var(--muted)">No liquidity nodes connected yet.</div>`;
 
         $('swLedger').innerHTML = (sw.ledger && sw.ledger.length) ? sw.ledger.map(l => `
           <div class="kv-row">
             <div>
-              <span class="badge ${l.direction === 'earned' ? 'active' : 'underused'}" style="margin-right:6px"><span class="dot"></span>${l.direction}</span>
+              <span class="badge ${l.direction === 'earned' ? 'ok' : 'warn'}" style="margin-right:6px">${l.direction}</span>
               <span class="badge" style="margin-right:8px">${l.status || 'finalized'}</span>
-              <span style="font-weight:600;font-size:12px">${l.model}</span>
+              <span class="mono">${l.model}</span>
             </div>
             <div class="mono">$${Number(l.cost_usd || 0).toFixed(4)}</div>
           </div>
-        `).join('') : `<div style="color:var(--muted);font-size:11.5px;text-transform:uppercase">No swap vouchers signed yet.</div>`;
+        `).join('') : `<div class="mono" style="color:var(--muted)">No exchange transactions yet.</div>`;
       }
 
       const q = state.queue || [];
       $('queuePanel').innerHTML = q.length ? q.map(t => `
         <div class="kv-row">
           <div>
-            <div style="font-weight:700;text-transform:uppercase;letter-spacing:0.04em;font-size:12px">${t.title}</div>
+            <div class="mono" style="color:var(--text);font-weight:600">${t.title}</div>
             <div class="mono" style="color:var(--muted);margin-top:2px">${t.command}</div>
           </div>
           <div style="display:flex;gap:8px;align-items:center">
-            <span class="badge ${t.status === 'done' ? 'active' : 'underused'}"><span class="dot"></span>${t.status}</span>
+            <span class="badge ${t.status === 'done' ? 'ok' : 'warn'}">${t.status}</span>
             <button class="btn sm" onclick="runTask('${t.id}', true)">Dry Run</button>
             <button class="btn danger sm" onclick="deleteTask('${t.id}')">Remove</button>
           </div>
         </div>
-      `).join('') : `<div style="color:var(--muted);font-size:12px;letter-spacing:0.04em;text-transform:uppercase">No Auto-Burn tasks queued.</div>`;
+      `).join('') : `<div class="mono" style="color:var(--muted)">No Auto-Burn tasks queued.</div>`;
 
       $('settingsPanel').innerHTML = `
-        <div class="kv-row"><span class="k">Daemon</span><span class="v" style="color:var(--green)">ONLINE | 127.0.0.1:4242</span></div>
+        <div class="kv-row"><span class="k">Daemon</span><span class="v" style="color:var(--ok)">ONLINE | 127.0.0.1:4242</span></div>
         <div class="kv-row"><span class="k">Version</span><span class="v">v${state.version} (${state.platform})</span></div>
         <div class="kv-row"><span class="k">Browser Extension</span><span class="v">${state.extension_connected ? 'CONNECTED' : 'STANDBY'}</span></div>
-        <div class="kv-row"><span class="k">OpenAI Local Router</span><span class="mono">http://127.0.0.1:4242/v1/chat/completions</span></div>
+        <div class="kv-row"><span class="k">Local Router Endpoint</span><span class="mono">http://127.0.0.1:4242/v1/chat/completions</span></div>
         <div class="kv-row"><span class="k">Local State</span><span class="mono">~/.unburn/state.json</span></div>
       `;
 
@@ -1132,7 +1205,7 @@
 
     function openSubModal() {
       editingSubId = null;
-      $('subModalTitle').textContent = 'Add Plan';
+      $('subModalTitle').textContent = 'Add Provider';
       $('presetField').style.display = 'block';
       applyPreset();
       $('subModal').classList.add('open');
@@ -1255,7 +1328,7 @@
       });
       if (!r.ok) {
         const err = await r.json();
-        alert(err.error || 'Failed to connect peer');
+        alert(err.error || 'Failed to connect node');
         return;
       }
       $('peerUrl').value = '';
@@ -1272,7 +1345,7 @@
     async function runSwapTest() {
       const out = $('swOut');
       out.style.display = 'block';
-      out.textContent = 'Signing EIP-712 voucher and routing via P2P...';
+      out.textContent = 'Routing through Exchange...';
       const r = await fetch('/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Unburn-Route': 'swap' },
@@ -1287,8 +1360,7 @@
       } else {
         const peer = r.headers.get('X-Unburn-Peer') || 'local';
         const cost = r.headers.get('X-Unburn-Cost-USD') || '0';
-        const sig = r.headers.get('X-Unburn-Voucher-R') || '';
-        $('swRouteMeta').textContent = `peer ${peer.slice(0,10)} | $${cost} | r=${sig.slice(0,10)}`;
+        $('swRouteMeta').textContent = `node ${peer.slice(0,10)} | $${cost} | settled`;
         out.textContent = data?.choices?.[0]?.message?.content || JSON.stringify(data, null, 2);
       }
       refresh();
@@ -1301,7 +1373,7 @@
       const blob = new Blob([text], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'unburn-settlement-base.json';
+      a.download = 'unburn-clearing-proof.json';
       a.click();
       URL.revokeObjectURL(a.href);
       try { await navigator.clipboard.writeText(text); } catch {}

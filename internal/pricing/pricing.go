@@ -43,6 +43,7 @@ var modelRates = []ModelRate{
 	// Google Gemini
 	{Match: "gemini-2.5-pro", Input: 1.25, Output: 10.0, CacheRead: 0.31, CacheWrite: 1.25},
 	{Match: "gemini-2.5-flash", Input: 0.15, Output: 0.6, CacheRead: 0.0375, CacheWrite: 0.15},
+	{Match: "gemini-4", Input: 1.5, Output: 10.0, CacheRead: 0.35, CacheWrite: 1.5},
 	{Match: "gemini-3", Input: 1.5, Output: 10.0, CacheRead: 0.35, CacheWrite: 1.5},
 	{Match: "gemini", Input: 1.25, Output: 5.0, CacheRead: 0.25, CacheWrite: 1.25},
 }
