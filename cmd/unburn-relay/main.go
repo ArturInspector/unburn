@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/ArturInspector/unburn/internal/relay"
@@ -20,8 +21,15 @@ func main() {
 		}
 	}
 
-	srv := relay.NewServer()
-	fmt.Printf("unburn-relay listening on %s (ws://.../ws | /api/orderbook)\n", addr)
+	dataPath := os.Getenv("UNBURN_MARKET_DATA")
+	if dataPath == "" {
+		if home, err := os.UserHomeDir(); err == nil {
+			dataPath = filepath.Join(home, ".unburn", "market.json")
+		}
+	}
+
+	srv := relay.NewServerWithDataPath(dataPath)
+	fmt.Printf("unburn-market listening on %s (http://127.0.0.1%s | ws://.../ws | /api/markets)\n", addr, addr)
 
 	httpSrv := &http.Server{
 		Addr:              addr,

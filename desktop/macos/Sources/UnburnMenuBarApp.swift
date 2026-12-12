@@ -138,10 +138,10 @@ struct UnburnPopoverView: View {
                         .font(.system(size: 19, weight: .bold))
                         .monospacedDigit()
                         .foregroundColor(.ubText)
-                    Text("·")
+                    Text("|")
                         .foregroundColor(.ubMuted)
-                    Text("\(ov.summary.waste_pct)%")
-                        .font(.system(size: 18, weight: .bold))
+                    Text("\(ov.summary.waste_pct)% FREE")
+                        .font(.system(size: 15, weight: .bold))
                         .monospacedDigit()
                         .foregroundColor(.ubAccent)
                 }

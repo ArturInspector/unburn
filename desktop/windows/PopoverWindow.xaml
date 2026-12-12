@@ -29,12 +29,11 @@
                 <Button Grid.Column="1" Content="↻" Click="Rescan_Click" Background="Transparent" BorderThickness="0" Foreground="#8A8A94" FontSize="13" Cursor="Hand" ToolTip="Rescan local AI tools" />
             </Grid>
 
-            <!-- Hero metric line: $136.36 · 54% -->
             <Border BorderBrush="#2A2A31" BorderThickness="0,0,0,1" Padding="0,0,0,10" Margin="0,0,0,10">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
                     <TextBlock x:Name="HeroValue" Text="$0.00" Foreground="#F5F5F5" FontSize="19" FontWeight="Bold" />
-                    <TextBlock Text=" · " Foreground="#8A8A94" FontSize="16" VerticalAlignment="Center" />
-                    <TextBlock x:Name="HeroBurnPct" Text="0%" Foreground="#FF6A00" FontSize="18" FontWeight="Bold" />
+                    <TextBlock Text=" | " Foreground="#8A8A94" FontSize="15" VerticalAlignment="Center" />
+                    <TextBlock x:Name="HeroBurnPct" Text="0% FREE" Foreground="#FF6A00" FontSize="16" FontWeight="Bold" />
                 </StackPanel>
             </Border>
 

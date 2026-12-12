@@ -73,7 +73,7 @@ public partial class PopoverWindow : Window
         HeroValue.Text = $"${ov.Summary.TotalExtractedUsd:0.00}";
         HeroBurnPct.Text = $"{ov.Summary.WastePct}%";
         SubsActionBtn.Content = $"SUBSCRIPTIONS ({ov.Subscriptions.Count})";
-        TooltipUpdated?.Invoke($"UNBURN: ${ov.Summary.TotalExtractedUsd:0} used · {ov.Summary.WastePct}% wasted");
+        TooltipUpdated?.Invoke($"UNBURN | ${ov.Summary.TotalExtractedUsd:0} used | {ov.Summary.WastePct}% free");
 
         SubsPanel.Children.Clear();
         int count = Math.Min(3, ov.Subscriptions.Count);

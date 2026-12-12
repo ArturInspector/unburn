@@ -1,6 +1,7 @@
 package relay
 
 import (
+	_ "embed"
 	"encoding/json"
 	"net/http"
 	"sort"
@@ -10,6 +11,9 @@ import (
 
 	"github.com/gorilla/websocket"
 )
+
+//go:embed market.html
+var marketHTML []byte
 
 type clientConn struct {
 	addr    string
@@ -26,20 +30,32 @@ func (c *clientConn) send(f Frame) error {
 }
 
 type Server struct {
-	mu       sync.RWMutex
-	clients  map[string]*clientConn
-	jobs     map[string]JobRecord
-	upgrader websocket.Upgrader
+	mu         sync.RWMutex
+	clients    map[string]*clientConn
+	webClients map[*clientConn]bool
+	jobs       map[string]JobRecord
+	orders     map[string]MarketOrder
+	trades     []MarketTrade
+	marketPath string
+	upgrader   websocket.Upgrader
 }
 
 func NewServer() *Server {
-	return &Server{
-		clients: make(map[string]*clientConn),
-		jobs:    make(map[string]JobRecord),
+	return NewServerWithDataPath("")
+}
+
+func NewServerWithDataPath(dataPath string) *Server {
+	s := &Server{
+		clients:    make(map[string]*clientConn),
+		webClients: make(map[*clientConn]bool),
+		jobs:       make(map[string]JobRecord),
+		orders:     make(map[string]MarketOrder),
 		upgrader: websocket.Upgrader{
 			CheckOrigin: func(r *http.Request) bool { return true },
 		},
 	}
+	s.initMarketStore(dataPath)
+	return s
 }
 
 func (s *Server) Orderbook() []NodeListing {
@@ -71,9 +87,16 @@ func (s *Server) JobBoard() []json.RawMessage {
 
 func (s *Server) broadcastFrame(frame Frame) {
 	s.mu.RLock()
-	conns := make([]*clientConn, 0, len(s.clients))
+	conns := make([]*clientConn, 0, len(s.clients)+len(s.webClients))
+	seen := make(map[*clientConn]bool)
 	for _, c := range s.clients {
+		seen[c] = true
 		conns = append(conns, c)
+	}
+	for c := range s.webClients {
+		if !seen[c] {
+			conns = append(conns, c)
+		}
 	}
 	s.mu.RUnlock()
 
@@ -118,12 +141,14 @@ func (s *Server) pruneJobsLocked() {
 
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	s.registerMarketRoutes(mux)
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		s.mu.RLock()
 		n := len(s.clients)
 		j := len(s.jobs)
+		o := len(s.orders)
 		s.mu.RUnlock()
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "online_nodes": n, "active_jobs": j})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "online_nodes": n, "active_jobs": j, "market_orders": o})
 	})
 	mux.HandleFunc("/api/orderbook", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"nodes": s.Orderbook()})
@@ -141,15 +166,27 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	conn := &clientConn{ws: ws}
+	s.mu.Lock()
+	s.webClients[conn] = true
+	s.mu.Unlock()
+
+	if rawSnap, err := json.Marshal(s.MarketsSnapshot()); err == nil {
+		_ = conn.send(Frame{Type: "market_update", Payload: rawSnap})
+	}
+
 	defer func() {
 		_ = ws.Close()
+		s.mu.Lock()
+		delete(s.webClients, conn)
 		if conn.addr != "" {
-			s.mu.Lock()
 			if cur, ok := s.clients[conn.addr]; ok && cur == conn {
 				delete(s.clients, conn.addr)
 			}
-			s.mu.Unlock()
+		}
+		s.mu.Unlock()
+		if conn.addr != "" {
 			s.broadcastOrderbook()
+			s.broadcastMarketSnapshot()
 		}
 	}()
 
@@ -179,6 +216,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 			s.clients[addr] = conn
 			s.mu.Unlock()
 			s.broadcastOrderbook()
+			s.broadcastMarketSnapshot()
 			if rawJobs, err := json.Marshal(s.JobBoard()); err == nil {
 				_ = conn.send(Frame{Type: "job_board", Payload: rawJobs})
 			}
@@ -212,6 +250,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 			}
 			s.mu.Unlock()
 			s.broadcastJobBoard()
+			s.broadcastMarketSnapshot()
 		case "rpc_req", "rpc_resp":
 			if conn.addr == "" {
 				continue

@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UNBURN MARKET — AI Credit Exchange</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #08090C;
+      --surface: #0F1117;
+      --elevated: #161922;
+      --line: #1E2230;
+      --line-strong: #2D3346;
+      --text: #F3F4F6;
+      --muted: #939BB0;
+      --dim: #687086;
+      --buy: #22C55E;
+      --buy-bg: rgba(34, 197, 94, 0.12);
+      --buy-bd: rgba(34, 197, 94, 0.35);
+      --sell: #FF6A00;
+      --sell-bg: rgba(255, 106, 0, 0.13);
+      --sell-bd: rgba(255, 106, 0, 0.38);
+      --crit: #EF4444;
+      --font-display: "Bricolage Grotesque", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-display);
+      -webkit-font-smoothing: antialiased;
+      font-size: 14px;
+      line-height: 1.35;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(8, 9, 12, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line);
+    }
+    .topbar-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 11px 22px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      text-decoration: none;
+      color: var(--text);
+    }
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--buy);
+      border: 1px solid var(--buy-bd);
+      background: var(--buy-bg);
+      padding: 3px 7px;
+      white-space: nowrap;
+    }
+    .live-dot { width: 6px; height: 6px; background: var(--buy); }
+
+    .search-box {
+      flex: 1;
+      max-width: 420px;
+      position: relative;
+    }
+    .search-box input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 8px 12px;
+      outline: none;
+    }
+    .search-box input:focus { border-color: var(--sell); }
+
+    .top-stats {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-left: auto;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .top-stats b { color: var(--text); font-weight: 600; }
+
+    .daemon-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 11px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      text-decoration: none;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .daemon-pill.linked { border-color: var(--buy-bd); background: var(--buy-bg); color: var(--buy); }
+
+    .cat-bar {
+      border-bottom: 1px solid var(--line);
+      background: #0A0B0F;
+    }
+    .cat-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 0 22px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+    }
+    .cat-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 11px 13px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .cat-btn:hover { color: var(--text); }
+    .cat-btn.active { color: var(--text); border-bottom-color: var(--sell); }
+
+    .shell {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 20px 22px 48px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 356px;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    @media (max-width: 1140px) {
+      .cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 860px) {
+      .shell { grid-template-columns: 1fr; }
+      .cards-grid { grid-template-columns: 1fr; }
+    }
+
+    .m-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .m-card:hover { border-color: var(--line-strong); background: #131620; }
+    .m-card.selected { border-color: var(--sell); box-shadow: inset 0 2px 0 var(--sell); }
+
+    .mc-top { display: flex; align-items: flex-start; gap: 10px; }
+    .mc-badge {
+      width: 34px;
+      height: 34px;
+      border: 1px solid var(--line-strong);
+      background: var(--elevated);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .mc-badge.higgsfield { border-color: rgba(239, 68, 68, 0.5); color: #FCA5A5; }
+    .mc-badge.claude { border-color: var(--sell-bd); color: var(--sell); }
+    .mc-badge.openai { border-color: var(--buy-bd); color: var(--buy); }
+    .mc-title-wrap { flex: 1; min-width: 0; }
+    .mc-title { font-size: 14px; font-weight: 700; line-height: 1.25; }
+    .mc-sub { font-size: 11.5px; color: var(--muted); margin-top: 3px; line-height: 1.3; }
+
+    .mc-rate {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      padding: 8px 0;
+      font-family: var(--font-mono);
+    }
+    .mc-cents { font-size: 21px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+    .mc-off {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--buy);
+      border: 1px solid var(--buy-bd);
+      background: var(--buy-bg);
+      padding: 2px 6px;
+    }
+
+    .mc-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .pm-btn {
+      border: 1px solid var(--line-strong);
+      padding: 9px 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      cursor: pointer;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .pm-btn.buy { background: var(--buy-bg); border-color: var(--buy-bd); color: var(--buy); }
+    .pm-btn.buy:hover { background: var(--buy); color: #050505; }
+    .pm-btn.sell { background: var(--sell-bg); border-color: var(--sell-bd); color: var(--sell); }
+    .pm-btn.sell:hover { background: var(--sell); color: #050505; }
+
+    .mc-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--dim);
+      text-transform: uppercase;
+    }
+
+    .book-panel {
+      border: 1px solid var(--line);
+      background: var(--surface);
+    }
+    .book-tabs {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--line);
+      padding: 0 14px;
+      background: #0B0D12;
+    }
+    .bt-left { display: flex; gap: 6px; }
+    .bt-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      padding: 11px 10px;
+      cursor: pointer;
+    }
+    .bt-btn.active { color: var(--text); border-bottom-color: var(--sell); }
+    .bt-filter { font-family: var(--font-mono); font-size: 10px; color: var(--muted); }
+
+    .ob-head, .ob-row {
+      display: grid;
+      grid-template-columns: 92px minmax(190px, 1fr) 78px 82px 84px 136px;
+      gap: 10px;
+      align-items: center;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--line);
+    }
+    .ob-head {
+      background: #0B0D12;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      color: var(--dim);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .ob-head span:last-child { text-align: right; }
+    .ob-row:last-child { border-bottom: none; }
+    .ob-row:hover { background: #131620; }
+
+    .tag {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border: 1px solid var(--line-strong);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .tag.buy { border-color: var(--buy-bd); color: var(--buy); background: var(--buy-bg); }
+    .tag.sell { border-color: var(--sell-bd); color: var(--sell); background: var(--sell-bg); }
+
+    .ob-title { font-size: 13px; font-weight: 700; }
+    .ob-prompt {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--muted);
+      margin-top: 2px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+    .slip {
+      position: sticky;
+      top: 72px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+    }
+    .slip-head {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #0C0E14;
+    }
+    .slip-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-bottom: 1px solid var(--line);
+    }
+    .slip-tab {
+      border: none;
+      border-right: 1px solid var(--line);
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      padding: 12px 10px;
+      cursor: pointer;
+    }
+    .slip-tab:last-child { border-right: none; }
+    .slip-tab.active.buy { color: var(--buy); box-shadow: inset 0 -2px 0 var(--buy); background: var(--buy-bg); }
+    .slip-tab.active.sell { color: var(--sell); box-shadow: inset 0 -2px 0 var(--sell); background: var(--sell-bg); }
+
+    .slip-body { padding: 15px 16px; display: flex; flex-direction: column; gap: 13px; }
+    .daemon-autofill {
+      border: 1px solid var(--sell-bd);
+      background: var(--sell-bg);
+      padding: 9px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+    }
+    .field label {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .field input, .field textarea {
+      width: 100%;
+      background: #08090C;
+      border: 1px solid var(--line-strong);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      padding: 9px 10px;
+      outline: none;
+    }
+    .field input:focus, .field textarea:focus { border-color: var(--sell); }
+    .amount-input { font-size: 20px !important; font-weight: 700; }
+
+    .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 7px; }
+    .chip {
+      background: var(--elevated);
+      border: 1px solid var(--line-strong);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 5px 4px;
+      cursor: pointer;
+    }
+    .chip:hover { border-color: var(--muted); }
+
+    .slider { width: 100%; accent-color: var(--sell); cursor: pointer; }
+
+    .breakdown {
+      border: 1px solid var(--line);
+      background: #0A0B0F;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+    .bk-row { display: flex; justify-content: space-between; color: var(--muted); }
+    .bk-row b { color: var(--text); font-weight: 600; }
+    .bk-row b.ok { color: var(--buy); }
+
+    .cta {
+      width: 100%;
+      border: none;
+      padding: 12px 14px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+    .cta.buy { background: var(--buy); color: #050505; }
+    .cta.sell { background: var(--sell); color: #050505; }
+    .cta:hover { filter: brightness(1.08); }
+
+    .btn-sm {
+      background: var(--elevated);
+      border: 1px solid var(--line-strong);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      padding: 5px 9px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-sm.buy { background: var(--buy-bg); border-color: var(--buy-bd); color: var(--buy); }
+    .btn-sm.sell { background: var(--sell-bg); border-color: var(--sell-bd); color: var(--sell); }
+    .btn-sm.danger { color: var(--crit); }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 22px;
+      background: var(--elevated);
+      border: 1px solid var(--buy-bd);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      padding: 10px 14px;
+      z-index: 60;
+      display: none;
+    }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+          <path d="M12.7 2.2c.4 3.4-1.7 5.5-3.4 7.3-1.4 1.5-2.6 2.8-2.6 5.1 0 3 2.4 5.4 5.3 5.4 3.3 0 5.8-2.5 5.8-6 0-2.6-1.4-5.1-3-6.8-.1 1.7-.9 2.9-2.1 3.4.9-2.1 1-5.6 0-8.4Z" fill="#FF6A00"/>
+        </svg>
+        <span>UNBURN MARKET</span>
+      </a>
+      <span class="live-pill"><span class="live-dot"></span>LIVE BOOK</span>
+      <div class="search-box">
+        <input id="searchInput" placeholder="Search Higgsfield, Claude, Runway, OpenAI..." oninput="renderAll()" />
+      </div>
+      <div class="top-stats">
+        <span>24H VOL <b id="statVol">$0</b></span>
+        <span>OPEN <b id="statOpen">0</b></span>
+        <span>NODES <b id="statNodes">0</b></span>
+      </div>
+      <a class="daemon-pill" id="daemonPill" href="http://127.0.0.1:4242/" target="_blank" rel="noreferrer">LOCAL DAEMON ↗</a>
+    </div>
+  </header>
+
+  <nav class="cat-bar">
+    <div class="cat-inner">
+      <button class="cat-btn active" data-cat="ALL" onclick="setCategory('ALL')">All Markets</button>
+      <button class="cat-btn" data-cat="VIDEO" onclick="setCategory('VIDEO')">Video (Higgsfield / Runway / Kling)</button>
+      <button class="cat-btn" data-cat="CODE" onclick="setCategory('CODE')">Code (Claude)</button>
+      <button class="cat-btn" data-cat="API" onclick="setCategory('API')">API (OpenAI / Codex)</button>
+      <button class="cat-btn" data-cat="AUDIO" onclick="setCategory('AUDIO')">Audio (Suno)</button>
+    </div>
+  </nav>
+
+  <main class="shell">
+    <div>
+      <div class="cards-grid" id="cardsGrid"></div>
+
+      <section class="book-panel">
+        <div class="book-tabs">
+          <div class="bt-left">
+            <button class="bt-btn active" id="tabBook" onclick="setBookTab('orders')">Live Orderbook</button>
+            <button class="bt-btn" id="tabTrades" onclick="setBookTab('trades')">Recent Trades</button>
+          </div>
+          <span class="bt-filter" id="bookScope">ALL MARKETS</span>
+        </div>
+        <div id="bookContent"></div>
+      </section>
+    </div>
+
+    <aside class="slip">
+      <div class="slip-head">
+        <div class="mc-badge" id="slipBadge">HF</div>
+        <div style="min-width:0">
+          <div class="mc-title" id="slipTitle">Higgsfield Video <-> OpenAI / Claude</div>
+          <div class="mono" style="font-size:10.5px;color:var(--muted)" id="slipSub">JOB ESCROW | 78¢ PER $1</div>
+        </div>
+      </div>
+
+      <div class="slip-tabs">
+        <button class="slip-tab active buy" id="slipBuyTab" onclick="setSlipSide('buy')">Buy Credits</button>
+        <button class="slip-tab" id="slipSellTab" onclick="setSlipSide('sell')">Sell Unused</button>
+      </div>
+
+      <div class="slip-body">
+        <div id="daemonAutofill" style="display:none"></div>
+
+        <div class="field">
+          <label>
+            <span>Amount ($ USD)</span>
+            <span id="slipTraderLbl" style="color:var(--dim)">WEB SESSION</span>
+          </label>
+          <input class="amount-input" id="slipAmount" type="number" step="0.10" min="0.10" value="1.20" oninput="updateBreakdown()" />
+          <div class="chips">
+            <button class="chip" onclick="addAmount(1)">+$1</button>
+            <button class="chip" onclick="addAmount(5)">+$5</button>
+            <button class="chip" onclick="addAmount(10)">+$10</button>
+            <button class="chip" onclick="addAmount(25)">+$25</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>
+            <span>Limit Clearing Rate</span>
+            <span id="slipRateVal" style="color:var(--buy)">78¢ (22% OFF)</span>
+          </label>
+          <input class="slider" id="slipPrice" type="range" min="55" max="98" value="78" oninput="updateBreakdown()" />
+        </div>
+
+        <div class="field" id="promptFieldWrap">
+          <label>
+            <span id="promptFieldLbl">Creative Job Prompt (Optional)</span>
+            <span style="color:var(--dim)">ESCROW</span>
+          </label>
+          <input id="slipTitleIn" placeholder="Short title (e.g. 5s neon product reveal)" style="margin-bottom:6px;font-size:11.5px" />
+          <textarea id="slipPromptIn" rows="2" placeholder="Describe prompt & specs (e.g. 5s 16:9 1080p)..." style="font-size:11.5px;resize:vertical"></textarea>
+        </div>
+
+        <div class="breakdown">
+          <div class="bk-row"><span id="bkPayLbl">You Pay</span><b id="bkPay">$1.20</b></div>
+          <div class="bk-row"><span id="bkGetLbl">Credit Value Received</span><b class="ok" id="bkGet">$1.54</b></div>
+          <div class="bk-row"><span>Effective Savings</span><b class="ok" id="bkSave">+$0.34 (22%)</b></div>
+          <div class="bk-row"><span>Bilateral Netting Fee</span><b>0.0%</b></div>
+        </div>
+
+        <button class="cta buy" id="slipSubmitBtn" onclick="submitOrder()">Place Buy Order</button>
+      </div>
+    </aside>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const fmtUSD = n => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fmtVol = n => n >= 1000 ? '$' + (n / 1000).toFixed(1) + 'K' : '$' + Math.round(n);
+
+    let snap = { markets: [], orders: [], trades: [], online_nodes: 0, total_vol: 0, open_orders: 0 };
+    let activeCat = 'ALL';
+    let selectedMarketId = 'higgsfield';
+    let slipSide = 'buy';
+    let bookTab = 'orders';
+    let daemonState = null;
+
+    let traderId = localStorage.getItem('unburn_trader_id');
+    if (!traderId) {
+      traderId = 'web_' + Math.random().toString(16).slice(2, 8);
+      localStorage.setItem('unburn_trader_id', traderId);
+    }
+
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function showToast(msg) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 3200);
+    }
+
+    function getSelectedMarket() {
+      return (snap.markets || []).find(m => m.id === selectedMarketId) || (snap.markets || [])[0] || null;
+    }
+
+    function setCategory(cat) {
+      activeCat = cat;
+      document.querySelectorAll('.cat-btn').forEach(b => b.classList.toggle('active', b.dataset.cat === cat));
+      renderAll();
+    }
+
+    function setBookTab(tab) {
+      bookTab = tab;
+      $('tabBook').classList.toggle('active', tab === 'orders');
+      $('tabTrades').classList.toggle('active', tab === 'trades');
+      renderBook();
+    }
+
+    function selectMarket(id, side) {
+      selectedMarketId = id;
+      if (side) slipSide = side;
+      const m = getSelectedMarket();
+      if (m) {
+        $('slipPrice').value = slipSide === 'buy' ? m.buy_price_cents : m.sell_price_cents;
+      }
+      renderAll();
+    }
+
+    function setSlipSide(side) {
+      slipSide = side;
+      const m = getSelectedMarket();
+      if (m) {
+        $('slipPrice').value = slipSide === 'buy' ? m.buy_price_cents : m.sell_price_cents;
+      }
+      renderSlip();
+    }
+
+    function addAmount(delta) {
+      const cur = parseFloat($('slipAmount').value) || 0;
+      $('slipAmount').value = (cur + delta).toFixed(2);
+      updateBreakdown();
+    }
+
+    function updateBreakdown() {
+      const amt = Math.max(0.10, parseFloat($('slipAmount').value) || 0);
+      const cents = Math.max(30, Math.min(100, parseInt($('slipPrice').value, 10) || 80));
+      const disc = 100 - cents;
+      const creditVal = amt / (cents / 100);
+      const save = creditVal - amt;
+      $('slipRateVal').textContent = `${cents}¢ (${disc}% OFF)`;
+      $('bkPayLbl').textContent = slipSide === 'buy' ? 'You Pay' : 'You Receive (Liquid)';
+      $('bkGetLbl').textContent = slipSide === 'buy' ? 'Credit Value Received' : 'Unused Quota Listed';
+      $('bkPay').textContent = fmtUSD(amt);
+      $('bkGet').textContent = fmtUSD(creditVal);
+      $('bkSave').textContent = `+${fmtUSD(save)} (${disc}%)`;
+    }
+
+    function renderSlip() {
+      const m = getSelectedMarket();
+      if (!m) return;
+      $('slipBadge').textContent = m.badge;
+      $('slipBadge').className = 'mc-badge ' + m.provider;
+      $('slipTitle').textContent = m.title;
+      $('slipSub').textContent = `${m.settlement_type} | ${m.buy_price_cents}¢ BUY / ${m.sell_price_cents}¢ SELL`;
+      $('slipBuyTab').className = 'slip-tab ' + (slipSide === 'buy' ? 'active buy' : '');
+      $('slipSellTab').className = 'slip-tab ' + (slipSide === 'sell' ? 'active sell' : '');
+      $('slipSubmitBtn').className = 'cta ' + slipSide;
+      $('slipSubmitBtn').textContent = slipSide === 'buy'
+        ? `Place ${m.provider.toUpperCase()} Buy Order`
+        : `List ${m.provider.toUpperCase()} Sell Order`;
+      $('promptFieldLbl').textContent = slipSide === 'buy' ? 'Job Prompt / Specs (Optional)' : 'Supply Note (Optional)';
+      $('slipTraderLbl').textContent = daemonState?.swap?.address ? daemonState.swap.address.slice(0, 10) : traderId.toUpperCase();
+      updateBreakdown();
+    }
+
+    function renderCards() {
+      const q = ($('searchInput').value || '').trim().toLowerCase();
+      const filtered = (snap.markets || []).filter(m => {
+        if (activeCat !== 'ALL' && m.category !== activeCat) return false;
+        if (q && !(m.title + ' ' + m.subtitle + ' ' + m.provider + ' ' + m.category).toLowerCase().includes(q)) return false;
+        return true;
+      });
+      $('cardsGrid').innerHTML = filtered.map(m => `
+        <article class="m-card ${m.id === selectedMarketId ? 'selected' : ''}" onclick="selectMarket('${m.id}')">
+          <div class="mc-top">
+            <div class="mc-badge ${m.provider}">${esc(m.badge)}</div>
+            <div class="mc-title-wrap">
+              <div class="mc-title">${esc(m.title)}</div>
+              <div class="mc-sub">${esc(m.subtitle)}</div>
+            </div>
+          </div>
+          <div class="mc-rate">
+            <span class="mc-cents">${m.buy_price_cents}¢ <span style="font-size:11px;color:var(--muted);font-weight:500">/ $1 CREDIT</span></span>
+            <span class="mc-off">${m.discount_pct}% OFF</span>
+          </div>
+          <div class="mc-actions">
+            <button class="pm-btn buy" onclick="event.stopPropagation();selectMarket('${m.id}','buy')">Buy ${m.buy_price_cents}¢</button>
+            <button class="pm-btn sell" onclick="event.stopPropagation();selectMarket('${m.id}','sell')">Sell ${m.sell_price_cents}¢</button>
+          </div>
+          <div class="mc-foot">
+            <span>${fmtVol(m.volume_24h_usd)} VOL</span>
+            <span>${m.open_orders} OPEN</span>
+            <span>${esc(m.settlement_type)}</span>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    function renderBook() {
+      const el = $('bookContent');
+      if (bookTab === 'trades') {
+        const trades = snap.trades || [];
+        if (!trades.length) {
+          el.innerHTML = `<div style="padding:18px 14px;color:var(--muted)" class="mono">No settled trades yet.</div>`;
+          return;
+        }
+        el.innerHTML = `
+          <div class="ob-head"><span>Market</span><span>Counterparties</span><span>Rate</span><span>Paid</span><span>Value</span><span>Side</span></div>
+          ${trades.map(t => `
+            <div class="ob-row">
+              <div><span class="tag">${esc(t.provider)}</span></div>
+              <div class="mono" style="font-size:11px;color:var(--muted)">${esc(t.maker)} -> ${esc(t.taker || 'settled')}</div>
+              <div class="mono">${t.price_cents}¢</div>
+              <div class="mono">${fmtUSD(t.amount_usd)}</div>
+              <div class="mono" style="color:var(--buy)">${fmtUSD(t.credit_value_usd)}</div>
+              <div style="text-align:right"><span class="tag ${t.side}">${esc(t.side)} FILLED</span></div>
+            </div>
+          `).join('')}
+        `;
+        return;
+      }
+
+      const orders = (snap.orders || []).filter(o => o.status !== 'cancelled');
+      $('bookScope').textContent = `${orders.length} ORDERS LIVE`;
+      if (!orders.length) {
+        el.innerHTML = `<div style="padding:18px 14px;color:var(--muted)" class="mono">No open orders yet. Place one from the Trade Slip.</div>`;
+        return;
+      }
+      el.innerHTML = `
+        <div class="ob-head"><span>Market</span><span>Order / Creative Intent</span><span>Rate</span><span>Size</span><span>Status</span><span>Action</span></div>
+        ${orders.map(o => {
+          const isMine = o.maker === currentTrader();
+          let act = `<span class="mono" style="font-size:10px;color:var(--dim)">${esc(o.status)}</span>`;
+          if (o.status === 'open') {
+            if (isMine) {
+              act = `<button class="btn-sm danger" onclick="orderAction('${o.id}','cancel')">Cancel</button>`;
+            } else if (o.side === 'sell') {
+              act = `<button class="btn-sm buy" onclick="orderAction('${o.id}','fill')">Buy Instant</button>`;
+            } else {
+              act = `<button class="btn-sm sell" onclick="orderAction('${o.id}','claim')">Claim Job</button>`;
+            }
+          } else if (o.status === 'claimed') {
+            act = `<button class="btn-sm sell" onclick="deliverPrompt('${o.id}')">Submit URL</button>`;
+          } else if (o.status === 'delivered') {
+            act = `<button class="btn-sm buy" onclick="orderAction('${o.id}','release')">Settle</button>`;
+          } else if (o.status === 'released') {
+            act = `<span class="tag buy">SETTLED</span>`;
+          }
+          return `
+            <div class="ob-row">
+              <div>
+                <span class="tag ${o.side}">${esc(o.side)}</span>
+                <div class="mono" style="font-size:10px;color:var(--muted);margin-top:3px">${esc(o.provider.toUpperCase())}</div>
+              </div>
+              <div style="min-width:0">
+                <div class="ob-title">${esc(o.title)}</div>
+                ${o.prompt ? `<div class="ob-prompt">${esc(o.prompt)}</div>` : ''}
+              </div>
+              <div class="mono">${o.price_cents}¢</div>
+              <div class="mono" style="font-weight:600">${fmtUSD(o.amount_usd)}</div>
+              <div><span class="tag">${esc(o.status)}</span></div>
+              <div style="text-align:right">${act}</div>
+            </div>
+          `;
+        }).join('')}
+      `;
+    }
+
+    function currentTrader() {
+      return daemonState?.swap?.address || traderId;
+    }
+
+    function renderAll() {
+      $('statVol').textContent = fmtVol(snap.total_vol || 0);
+      $('statOpen').textContent = snap.open_orders || 0;
+      $('statNodes').textContent = snap.online_nodes || 0;
+      renderCards();
+      renderSlip();
+      renderBook();
+    }
+
+    async function submitOrder() {
+      const m = getSelectedMarket();
+      if (!m) return;
+      const body = {
+        market_id: m.id,
+        side: slipSide,
+        amount_usd: parseFloat($('slipAmount').value) || 1.2,
+        price_cents: parseInt($('slipPrice').value, 10) || m.buy_price_cents,
+        title: $('slipTitleIn').value.trim(),
+        prompt: $('slipPromptIn').value.trim(),
+        trader: currentTrader()
+      };
+      const r = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await r.json();
+      if (!r.ok) {
+        showToast('Error: ' + (data.error || 'failed'));
+        return;
+      }
+      $('slipTitleIn').value = '';
+      $('slipPromptIn').value = '';
+      showToast(`Order ${data.id} live on ${m.provider.toUpperCase()} (${data.price_cents}¢)`);
+      await loadMarkets();
+    }
+
+    async function orderAction(id, action, extra) {
+      const r = await fetch(`/api/orders/${encodeURIComponent(id)}/${action}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.assign({ trader: currentTrader() }, extra || {}))
+      });
+      const data = await r.json();
+      if (!r.ok) {
+        showToast('Error: ' + (data.error || 'action failed'));
+        return;
+      }
+      showToast(`Order ${id} -> ${data.status.toUpperCase()}`);
+      await loadMarkets();
+    }
+
+    function deliverPrompt(id) {
+      const u = window.prompt('Paste render artifact URL (https://...):', 'https://cdn.example.com/render.mp4');
+      if (u && u.trim()) orderAction(id, 'deliver', { artifact_url: u.trim() });
+    }
+
+    function applyDaemonSpare(provider, freePct, monthly) {
+      const mId = provider === 'claude' ? 'claude' : (provider === 'openai' ? 'openai' : 'higgsfield');
+      selectMarket(mId, 'sell');
+      const est = Math.max(5, Math.round((monthly || 20) * (freePct / 100) * 0.25));
+      $('slipAmount').value = est.toFixed(2);
+      $('slipTitleIn').value = `${freePct}% unused ${provider.toUpperCase()} quota`;
+      updateBreakdown();
+      showToast(`Loaded ${freePct}% unused ${provider.toUpperCase()} quota into Trade Slip`);
+    }
+
+    async function probeLocalDaemon() {
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 900);
+        const r = await fetch('http://127.0.0.1:4242/api/overview', { signal: ctrl.signal });
+        clearTimeout(timer);
+        if (!r.ok) return;
+        daemonState = await r.json();
+        const subs = daemonState.subscriptions || [];
+        const spare = subs.find(s => (s.utilization_pct || 0) < 70 && s.monthly_usd > 0) || subs[0];
+        if (spare) {
+          const freePct = Math.max(0, 100 - Math.round(spare.utilization_pct || 0));
+          const pill = $('daemonPill');
+          pill.classList.add('linked');
+          pill.textContent = `DAEMON LINKED | ${freePct}% ${spare.provider.toUpperCase()} FREE`;
+          const box = $('daemonAutofill');
+          box.style.display = 'flex';
+          box.className = 'daemon-autofill';
+          box.innerHTML = `
+            <span>Local: <b>${freePct}% unused ${esc(spare.provider.toUpperCase())}</b></span>
+            <button class="btn-sm sell" onclick="applyDaemonSpare('${esc(spare.provider)}', ${freePct}, ${Number(spare.monthly_usd || 20)})">Sell It</button>
+          `;
+        }
+        renderSlip();
+      } catch {}
+    }
+
+    async function loadMarkets() {
+      const r = await fetch('/api/markets');
+      if (r.ok) {
+        snap = await r.json();
+        renderAll();
+      }
+    }
+
+    function connectWS() {
+      try {
+        const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const ws = new WebSocket(`${proto}//${location.host}/ws`);
+        ws.onmessage = ev => {
+          try {
+            const f = JSON.parse(ev.data);
+            if (f.type === 'market_update' && f.payload) {
+              snap = f.payload;
+              renderAll();
+            }
+          } catch {}
+        };
+        ws.onclose = () => setTimeout(connectWS, 3000);
+      } catch {}
+    }
+
+    loadMarkets();
+    probeLocalDaemon();
+    connectWS();
+  </script>
+</body>
+</html>
