@@ -61,17 +61,61 @@ type dbusMenu struct {
 	item *sniItem
 }
 
+func shortProviderTag(provider, name string) string {
+	switch strings.ToLower(strings.TrimSpace(provider)) {
+	case "antigravity":
+		return "AGY"
+	case "claude":
+		return "CLAUDE"
+	case "openai", "codex":
+		return "CODEX"
+	case "cursor":
+		return "CURSOR"
+	case "higgsfield":
+		return "HIGGS"
+	case "runway":
+		return "RUNWAY"
+	case "kling":
+		return "KLING"
+	case "suno":
+		return "SUNO"
+	}
+	clean := strings.ToUpper(strings.TrimSpace(strings.Split(name, "($")[0]))
+	if fields := strings.Fields(clean); len(fields) > 0 {
+		if len(fields[0]) > 6 {
+			return fields[0][:6]
+		}
+		return fields[0]
+	}
+	return "AI"
+}
+
+func fmtResetMin(min int) string {
+	if min <= 0 {
+		return "SOON"
+	}
+	if min < 60 {
+		return fmt.Sprintf("%dM", min)
+	}
+	h := min / 60
+	m := min % 60
+	if m == 0 {
+		return fmt.Sprintf("%dH", h)
+	}
+	return fmt.Sprintf("%dH %dM", h, m)
+}
+
 func (m *dbusMenu) GetLayout(parentId int32, recursionDepth int32, propertyNames []string) (uint32, menuLayout, *dbus.Error) {
 	ov := m.item.srv.Overview()
 	m.item.mu.Lock()
 	rev := m.item.revision
 	m.item.mu.Unlock()
 
-	headerText := "UNBURN  LIVE QUOTAS"
+	headerText := "UNBURN  LOCAL AI QUOTAS"
 	for _, sub := range ov.Subscriptions {
 		if sub.Window5hPct != nil && sub.Window5hRemainingMin != nil {
 			nm := strings.ToUpper(strings.TrimSpace(strings.Split(sub.Name, "($")[0]))
-			headerText = fmt.Sprintf("%s  %d%% (5H)", nm, *sub.Window5hPct)
+			headerText = fmt.Sprintf("%s  %d%% USED  RESETS IN %s", nm, *sub.Window5hPct, fmtResetMin(*sub.Window5hRemainingMin))
 			break
 		}
 	}
@@ -96,11 +140,11 @@ func (m *dbusMenu) GetLayout(parentId int32, recursionDepth int32, propertyNames
 			break
 		}
 		name := strings.ToUpper(strings.TrimSpace(strings.Split(sub.Name, "($")[0]))
-		status := fmt.Sprintf("%d%% USED", sub.UtilizationPct)
+		status := fmt.Sprintf("%d%% USED (%dD LEFT)", sub.UtilizationPct, sub.DaysUntilRenewal)
 		if sub.Window5hPct != nil {
-			status = fmt.Sprintf("%d%% 5H | %d%% 7D", *sub.Window5hPct, sub.UtilizationPct)
+			status = fmt.Sprintf("%d%% 5H USED | %d%% 7D", *sub.Window5hPct, sub.UtilizationPct)
 		} else if sub.UtilizationPct >= 90 {
-			status = fmt.Sprintf("%d%% LIMIT", sub.UtilizationPct)
+			status = fmt.Sprintf("%d%% LIMIT HIT", sub.UtilizationPct)
 		}
 		children = append(children, dbus.MakeVariant(menuLayout{
 			ID: nextID,
@@ -269,7 +313,7 @@ func Start(srv *server.Server, dashURL string, stop <-chan struct{}) {
 				"ItemIsMenu":      {Value: true},
 				"Menu":            {Value: dbus.ObjectPath("/MenuBar")},
 				"XAyatanaLabel":      {Value: "UNBURN"},
-				"XAyatanaLabelGuide": {Value: "9/9 READY"},
+				"XAyatanaLabelGuide": {Value: "CLAUDE 100% USED"},
 			},
 		}
 		p, err := prop.Export(conn, dbus.ObjectPath("/StatusNotifierItem"), propsSpec)
@@ -321,15 +365,18 @@ func Start(srv *server.Server, dashURL string, stop <-chan struct{}) {
 			lbl := "UNBURN"
 			for _, sub := range ov.Subscriptions {
 				if sub.Window5hPct != nil {
-					lbl = fmt.Sprintf("%d%%", *sub.Window5hPct)
+					tag := shortProviderTag(sub.Provider, sub.Name)
+					lbl = fmt.Sprintf("%s %d%% USED", tag, *sub.Window5hPct)
 					break
 				}
 			}
 			if lbl == "UNBURN" && len(ov.Subscriptions) > 0 {
-				lbl = fmt.Sprintf("%d%%", ov.Subscriptions[0].UtilizationPct)
+				sub := ov.Subscriptions[0]
+				tag := shortProviderTag(sub.Provider, sub.Name)
+				lbl = fmt.Sprintf("%s %d%% USED", tag, sub.UtilizationPct)
 			}
 			p.SetMust("org.kde.StatusNotifierItem", "XAyatanaLabel", lbl)
-			_ = conn.Emit(dbus.ObjectPath("/StatusNotifierItem"), "org.kde.StatusNotifierItem.XAyatanaNewLabel", lbl, "100%")
+			_ = conn.Emit(dbus.ObjectPath("/StatusNotifierItem"), "org.kde.StatusNotifierItem.XAyatanaNewLabel", lbl, "CLAUDE 100% USED")
 			item.bumpMenu()
 		}
 		updateLabel()
