@@ -10,6 +10,10 @@
 Stop guessing when your 5-hour or 7-day AI quota resets and stop burning 50–70% of paid monthly AI subscriptions to `$0`. UNBURN parses local CLI/agent telemetry strictly on your machine (zero cloud tracking, zero credential custody), lives in your OS top bar (**macOS Menu Bar**, **Windows System Tray**, **Linux GNOME Top Bar**), and pairs with **UNBURN MARKET** — a Polymarket-style credit exchange and local `/v1/chat/completions` router.
 
 <p align="center">
+  <img src="docs/screenshots/navbar-demo.gif" alt="UNBURN rotating OS menu bar ticker cycling Claude Max, OpenAI Codex, Antigravity, and Higgsfield quotas every 4 seconds" width="100%" />
+</p>
+
+<p align="center">
   <img src="docs/screenshots/dashboard.png" alt="UNBURN Local AI Quota Monitor Dashboard showing Claude Max, Codex, and Antigravity 5h and 7d usage" width="100%" />
 </p>
 
