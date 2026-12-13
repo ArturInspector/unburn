@@ -68,14 +68,28 @@ func (s *Server) RunLocalDiscovery() int {
 	detected := discover.LocalDisk(s.ScanOpts.HomeDir, scan)
 	added := 0
 	for _, d := range detected {
+		src := "disk"
+		if d.EvidencePath == "browser-profile" {
+			src = "browser"
+		}
 		if _, created, err := s.Store.UpsertDiscovered(store.DiscoverInput{
 			PresetID:        d.PresetID,
 			Provider:        d.Provider,
 			DetectedPlan:    d.DetectedPlan,
-			DetectionSource: "disk",
+			DetectionSource: src,
 		}); err == nil && created {
 			added++
 		}
+	}
+	for _, bal := range discover.FetchLiveAPIBalances(s.ScanOpts.HomeDir) {
+		left := bal.CreditsLeft
+		_, _ = s.Store.RecordWebPing(store.PingInput{
+			Domain:             bal.Domain,
+			DetectedCredits:    &left,
+			DetectedCreditsRaw: bal.RawLabel,
+			MonthlyCredits:     bal.MonthlyCredits,
+			LoggedIn:           true,
+		})
 	}
 	return added
 }

@@ -3,6 +3,7 @@
 package tray
 
 import (
+	"embed"
 	"fmt"
 	"math"
 	"os"
@@ -19,6 +20,9 @@ import (
 	"github.com/godbus/dbus/v5/introspect"
 	"github.com/godbus/dbus/v5/prop"
 )
+
+//go:embed icons/*.png
+var trayIconsFS embed.FS
 
 type px struct {
 	W, H int32
@@ -62,38 +66,77 @@ type dbusMenu struct {
 	item *sniItem
 }
 
-func providerIconName(provider string) string {
+func providerKey(provider string) string {
 	switch strings.ToLower(strings.TrimSpace(provider)) {
 	case "antigravity":
-		return "unburn-antigravity"
+		return "antigravity"
 	case "claude", "anthropic":
-		return "unburn-claude"
+		return "claude"
 	case "openai", "codex", "chatgpt":
-		return "unburn-openai"
+		return "openai"
 	case "gemini", "google":
-		return "unburn-gemini"
+		return "gemini"
 	case "higgsfield":
-		return "unburn-higgsfield"
+		return "higgsfield"
 	case "runway":
-		return "unburn-runway"
+		return "runway"
 	case "kling":
-		return "unburn-kling"
+		return "kling"
 	case "midjourney":
-		return "unburn-midjourney"
+		return "midjourney"
 	case "suno":
-		return "unburn-suno"
+		return "suno"
+	case "openrouter":
+		return "openrouter"
+	case "cursor":
+		return "cursor"
+	case "grok", "xai":
+		return "grok"
+	case "elevenlabs":
+		return "elevenlabs"
+	case "perplexity":
+		return "perplexity"
+	case "deepseek":
+		return "deepseek"
+	case "fal":
+		return "fal"
+	case "replicate":
+		return "replicate"
+	case "windsurf":
+		return "windsurf"
+	case "copilot", "github-copilot":
+		return "copilot"
 	default:
 		return "unburn"
 	}
 }
 
+func providerIconName(provider string) string {
+	k := providerKey(provider)
+	if k == "unburn" {
+		return "unburn"
+	}
+	return "unburn-" + k
+}
+
+func providerIconPNG(provider string) []byte {
+	k := providerKey(provider)
+	if data, err := trayIconsFS.ReadFile("icons/" + k + ".png"); err == nil {
+		return data
+	}
+	if data, err := trayIconsFS.ReadFile("icons/unburn.png"); err == nil {
+		return data
+	}
+	return nil
+}
+
 func shortProviderTag(provider, name string) string {
-	switch strings.ToLower(strings.TrimSpace(provider)) {
+	switch providerKey(provider) {
 	case "antigravity":
 		return "AGY"
 	case "claude":
 		return "CLAUDE"
-	case "openai", "codex":
+	case "openai":
 		return "CODEX"
 	case "cursor":
 		return "CURSOR"
@@ -105,6 +148,24 @@ func shortProviderTag(provider, name string) string {
 		return "KLING"
 	case "suno":
 		return "SUNO"
+	case "openrouter":
+		return "OR"
+	case "grok":
+		return "GROK"
+	case "elevenlabs":
+		return "11LABS"
+	case "perplexity":
+		return "PPLX"
+	case "deepseek":
+		return "DS"
+	case "fal":
+		return "FAL"
+	case "replicate":
+		return "REPL"
+	case "windsurf":
+		return "SURF"
+	case "copilot":
+		return "COPILOT"
 	}
 	clean := strings.ToUpper(strings.TrimSpace(strings.Split(name, "($")[0]))
 	if fields := strings.Fields(clean); len(fields) > 0 {
@@ -162,22 +223,29 @@ func (m *dbusMenu) GetLayout(parentId int32, recursionDepth int32, propertyNames
 
 	nextID := int32(10)
 	for i, sub := range ov.Subscriptions {
-		if i >= 5 {
+		if i >= 12 {
 			break
 		}
 		name := strings.ToUpper(strings.TrimSpace(strings.Split(sub.Name, "($")[0]))
 		status := fmt.Sprintf("%d%% USED (%dD LEFT)", sub.UtilizationPct, sub.DaysUntilRenewal)
 		if sub.Window5hPct != nil {
 			status = fmt.Sprintf("%d%% 5H USED | %d%% 7D", *sub.Window5hPct, sub.UtilizationPct)
+		} else if sub.DetectedCreditsRaw != "" {
+			status = strings.ToUpper(sub.DetectedCreditsRaw)
 		} else if sub.UtilizationPct >= 90 {
 			status = fmt.Sprintf("%d%% LIMIT HIT", sub.UtilizationPct)
+		} else if sub.UtilizationPct == 0 && sub.DetectionSource == "browser" {
+			status = "WEB PLAN | SYNC EXT"
+		}
+		rowProps := map[string]dbus.Variant{
+			"label": dbus.MakeVariant(fmt.Sprintf("%s  %s", name, status)),
+		}
+		if pngData := providerIconPNG(sub.Provider); len(pngData) > 0 {
+			rowProps["icon-data"] = dbus.MakeVariant(pngData)
 		}
 		children = append(children, dbus.MakeVariant(menuLayout{
-			ID: nextID,
-			Props: map[string]dbus.Variant{
-				"label":     dbus.MakeVariant(fmt.Sprintf("%s  %s", name, status)),
-				"icon-name": dbus.MakeVariant(providerIconName(sub.Provider)),
-			},
+			ID:    nextID,
+			Props: rowProps,
 		}))
 		nextID++
 	}
@@ -423,10 +491,22 @@ func Start(srv *server.Server, dashURL string, stop <-chan struct{}) {
 				if sub.Window5hPct != nil {
 					pct = *sub.Window5hPct
 				}
-				if icon == "unburn" {
-					lbl = fmt.Sprintf("%s %d%% used", shortProviderTag(sub.Provider, sub.Name), pct)
+				var readout string
+				if sub.Window5hPct != nil {
+					readout = fmt.Sprintf("%d%% used", pct)
+				} else if sub.DetectedCreditsRaw != "" {
+					readout = strings.ToLower(sub.DetectedCreditsRaw)
+				} else if pct > 0 {
+					readout = fmt.Sprintf("%d%% used", pct)
+				} else if sub.DetectionSource == "browser" {
+					readout = "web"
 				} else {
-					lbl = fmt.Sprintf("%d%% used", pct)
+					readout = fmt.Sprintf("%d%% used", pct)
+				}
+				if icon == "unburn" {
+					lbl = fmt.Sprintf("%s %s", shortProviderTag(sub.Provider, sub.Name), readout)
+				} else {
+					lbl = readout
 				}
 			}
 			p.SetMust("org.kde.StatusNotifierItem", "IconName", icon)

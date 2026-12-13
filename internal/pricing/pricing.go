@@ -180,6 +180,31 @@ var Presets = []Preset{
 		MonthlyUSD: 10, Domains: []string{"github.com"}, ManageURL: "https://github.com/settings/copilot",
 		EstimatedWindowBudgetUSD: 10,
 	},
+	{
+		ID: "openrouter-credits", Name: "OpenRouter Credits", Provider: "openrouter", Category: "api",
+		MonthlyUSD: 0, Domains: []string{"openrouter.ai"}, ManageURL: "https://openrouter.ai/settings/credits",
+		EstimatedWindowBudgetUSD: 25,
+	},
+	{
+		ID: "grok-super", Name: "Grok / xAI ($30)", Provider: "grok", Category: "chat",
+		MonthlyUSD: 30, Domains: []string{"grok.com", "x.ai"}, ManageURL: "https://accounts.x.ai/billing",
+		EstimatedWindowBudgetUSD: 30,
+	},
+	{
+		ID: "deepseek-api", Name: "DeepSeek API", Provider: "deepseek", Category: "api",
+		MonthlyUSD: 0, Domains: []string{"deepseek.com", "platform.deepseek.com"}, ManageURL: "https://platform.deepseek.com/top_up",
+		EstimatedWindowBudgetUSD: 20,
+	},
+	{
+		ID: "fal-credits", Name: "Fal.ai Credits", Provider: "fal", Category: "video",
+		MonthlyUSD: 0, Domains: []string{"fal.ai"}, ManageURL: "https://fal.ai/dashboard/billing",
+		EstimatedWindowBudgetUSD: 25,
+	},
+	{
+		ID: "replicate-credits", Name: "Replicate API", Provider: "replicate", Category: "api",
+		MonthlyUSD: 0, Domains: []string{"replicate.com"}, ManageURL: "https://replicate.com/account/billing",
+		EstimatedWindowBudgetUSD: 25,
+	},
 }
 
 // FindPreset looks up a preset by ID.

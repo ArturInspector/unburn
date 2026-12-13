@@ -171,6 +171,13 @@ func LocalDisk(homeDir string, scan scanner.Result) []DetectedTool {
 		add("github-copilot", "copilot", p, "GitHub Copilot")
 	}
 
+	for _, t := range scanLocalAPIKeys(homeDir) {
+		add(t.PresetID, t.Provider, t.EvidencePath, t.DetectedPlan)
+	}
+	for _, t := range scanBrowserAIProfiles(homeDir) {
+		add(t.PresetID, t.Provider, t.EvidencePath, t.DetectedPlan)
+	}
+
 	return found
 }
 

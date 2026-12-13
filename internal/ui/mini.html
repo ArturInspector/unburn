@@ -82,12 +82,23 @@
       runway: '/logos/runway.svg',
       kling: '/logos/kling.svg',
       suno: '/logos/suno.svg',
-      gemini: '/logos/gemini.svg'
+      midjourney: '/logos/midjourney.svg',
+      gemini: '/logos/gemini.svg',
+      openrouter: '/logos/openrouter.svg',
+      cursor: '/logos/cursor.svg',
+      grok: '/logos/grok.svg',
+      elevenlabs: '/logos/elevenlabs.svg',
+      perplexity: '/logos/perplexity.svg',
+      deepseek: '/logos/deepseek.svg',
+      fal: '/logos/fal.svg',
+      replicate: '/logos/replicate.svg',
+      windsurf: '/logos/windsurf.svg',
+      copilot: '/logos/copilot.svg'
     };
     function fmtM(m) { const h = Math.floor(m / 60), r = m % 60; return h > 0 ? `${h}H ${r}M` : `${r}M`; }
     function render(d) {
       const subs = d.subscriptions || [];
-      $('subs').innerHTML = subs.slice(0, 4).map(s => {
+      $('subs').innerHTML = subs.slice(0, 8).map(s => {
         const p = Math.max(0, Math.min(100, Math.round(s.utilization_pct || 0)));
         const prov = (s.provider || '').toLowerCase();
         const name = String(s.name || 'PLAN').replace(/\s*\(\$\d+\)/, '').trim();
