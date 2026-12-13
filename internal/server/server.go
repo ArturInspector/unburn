@@ -83,7 +83,7 @@ func (s *Server) RunLocalDiscovery() int {
 	for _, d := range detected {
 		src := "disk"
 		if d.EvidencePath == "browser-profile" {
-			src = "browser"
+			src = "history"
 		}
 		if _, created, err := s.Store.UpsertDiscovered(store.DiscoverInput{
 			PresetID:        d.PresetID,

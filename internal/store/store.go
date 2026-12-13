@@ -85,6 +85,7 @@ type EvaluatedSub struct {
 	Subscription
 	CLIAPIValue30d       float64  `json:"cli_api_value_30d_usd"`
 	WebActiveMin30d      int      `json:"web_active_min_30d"`
+	WebSessions30d       int      `json:"web_sessions_30d"`
 	DetectedCredits      *float64 `json:"detected_credits,omitempty"`
 	DetectedCreditsRaw   string   `json:"detected_credits_raw,omitempty"`
 	CreditsBurnedRecent  *float64 `json:"credits_burned_recent,omitempty"`
@@ -477,6 +478,15 @@ func (s *Store) UpsertDiscovered(in DiscoverInput) (Subscription, bool, error) {
 		rDay = 1
 	}
 	monthlyUSD := preset.MonthlyUSD
+	subName := preset.Name
+	if src == "history" && in.MonthlyUSD == 0 {
+		monthlyUSD = 0
+		if strings.TrimSpace(in.DetectedPlan) != "" {
+			subName = strings.TrimSpace(in.DetectedPlan)
+		} else {
+			subName = strings.TrimSpace(strings.Split(preset.Name, "($")[0])
+		}
+	}
 	if in.MonthlyUSD > 0 {
 		monthlyUSD = in.MonthlyUSD
 	}
@@ -488,7 +498,7 @@ func (s *Store) UpsertDiscovered(in DiscoverInput) (Subscription, bool, error) {
 	sub := Subscription{
 		ID:                       "sub_" + randHex(4),
 		PresetID:                 preset.ID,
-		Name:                     preset.Name,
+		Name:                     subName,
 		Provider:                 preset.Provider,
 		Category:                 preset.Category,
 		MonthlyUSD:               monthlyUSD,
@@ -623,15 +633,24 @@ func (s *Store) SyncBrowserHistory(entries []BrowserSyncEntry) {
 	}
 	filtered := s.state.Subscriptions[:0]
 	for _, sub := range s.state.Subscriptions {
-		if sub.AutoDetected && sub.DetectionSource == "browser" && !activeProviders[strings.ToLower(sub.Provider)] {
+		if sub.AutoDetected && (sub.DetectionSource == "history" || sub.DetectionSource == "browser") {
 			hasCredits := false
 			for _, d := range sub.Domains {
 				if wt, ok := s.state.WebActivity[cleanDomain(d)]; ok && wt.DetectedCredits != nil {
 					hasCredits = true
 				}
 			}
-			if !hasCredits {
+			if !activeProviders[strings.ToLower(sub.Provider)] && !hasCredits {
 				continue
+			}
+			if !hasCredits {
+				sub.DetectionSource = "history"
+				sub.MonthlyUSD = 0
+				if sub.DetectedPlan != "" {
+					sub.Name = sub.DetectedPlan
+				} else {
+					sub.Name = strings.TrimSpace(strings.Split(sub.Name, "($")[0])
+				}
 			}
 		}
 		filtered = append(filtered, sub)
@@ -677,6 +696,7 @@ func (s *Store) Evaluate(scan scanner.Result, now time.Time) Evaluation {
 		}
 
 		var webSec int64
+		var webSessions int
 		var webLast int64
 		var detectedCredits *float64
 		var detectedRaw string
@@ -684,6 +704,7 @@ func (s *Store) Evaluate(scan scanner.Result, now time.Time) Evaluation {
 		for _, d := range sub.Domains {
 			if wt, ok := webMap[cleanDomain(d)]; ok {
 				webSec += wt.TotalActiveSec30d
+				webSessions += wt.Sessions30d
 				if wt.LastSeenUnix > webLast {
 					webLast = wt.LastSeenUnix
 				}
@@ -769,19 +790,20 @@ func (s *Store) Evaluate(scan scanner.Result, now time.Time) Evaluation {
 			}
 			utilPct = pct
 			extracted = round2(sub.MonthlyUSD * (float64(pct) / 100.0))
-		} else {
+		} else if sub.MonthlyUSD > 0 {
 			ratePerHr := 2.5
 			if sub.Category == "video" || sub.Category == "image" {
 				ratePerHr = 4.0
 			}
 			webProxy := (float64(webSec) / 3600.0) * ratePerHr
 			extracted = round2(cliVal + webProxy)
-			if sub.MonthlyUSD > 0 {
-				utilPct = int(math.Round((extracted / sub.MonthlyUSD) * 100))
-				if utilPct > 95 {
-					utilPct = 95
-				}
+			utilPct = int(math.Round((extracted / sub.MonthlyUSD) * 100))
+			if utilPct > 95 {
+				utilPct = 95
 			}
+		} else {
+			extracted = 0
+			utilPct = 0
 		}
 		wasted := round2(math.Max(0, sub.MonthlyUSD-extracted))
 
@@ -791,6 +813,9 @@ func (s *Store) Evaluate(scan scanner.Result, now time.Time) Evaluation {
 		verdict := "OK"
 		rec := "Balanced usage — keep current tier."
 		switch {
+		case sub.MonthlyUSD == 0 && detectedCredits == nil && !hasCLI:
+			verdict = "ACTIVITY"
+			rec = fmt.Sprintf("Detected %d visits in 30d (no paid plan set). Set plan price or connect extension for exact credits.", webSessions)
 		case extracted >= sub.MonthlyUSD*1.1:
 			verdict = "WINNING"
 			rec = fmt.Sprintf("Great ROI: ~$%.2f value extracted from $%.0f/mo plan.", extracted, sub.MonthlyUSD)
@@ -841,6 +866,7 @@ func (s *Store) Evaluate(scan scanner.Result, now time.Time) Evaluation {
 			Subscription:         sub,
 			CLIAPIValue30d:       round2(cliVal),
 			WebActiveMin30d:      int(webSec / 60),
+			WebSessions30d:       webSessions,
 			DetectedCredits:      detectedCredits,
 			DetectedCreditsRaw:   detectedRaw,
 			CreditsBurnedRecent:  creditsBurnedRecent,

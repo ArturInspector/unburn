@@ -234,10 +234,18 @@ func (m *dbusMenu) GetLayout(parentId int32, recursionDepth int32, propertyNames
 			status = strings.ToUpper(sub.DetectedCreditsRaw)
 		} else if sub.CLISource != "" && sub.UtilizationPct >= 90 {
 			status = fmt.Sprintf("%d%% LIMIT HIT", sub.UtilizationPct)
+		} else if sub.MonthlyUSD == 0 && sub.CLISource == "" {
+			if sub.WebSessions30d > 0 {
+				if sub.IdleDays != nil && *sub.IdleDays >= 7 {
+					status = fmt.Sprintf("%d VISITS | IDLE %dD", sub.WebSessions30d, *sub.IdleDays)
+				} else {
+					status = fmt.Sprintf("%d VISITS (30D)", sub.WebSessions30d)
+				}
+			} else {
+				status = "NO PLAN SET"
+			}
 		} else if sub.IdleDays != nil && *sub.IdleDays >= 7 {
 			status = fmt.Sprintf("%d%% USED | IDLE %dD", sub.UtilizationPct, *sub.IdleDays)
-		} else if sub.UtilizationPct == 0 && sub.DetectionSource == "browser" {
-			status = "SYNC CREDITS"
 		}
 		rowProps := map[string]dbus.Variant{
 			"label": dbus.MakeVariant(fmt.Sprintf("%s  %s", name, status)),
@@ -487,7 +495,7 @@ func Start(srv *server.Server, dashURL string, stop <-chan struct{}) {
 			lbl := "UNBURN"
 			var measured []int
 			for i, sub := range ov.Subscriptions {
-				if sub.Window5hPct != nil || sub.DetectedCreditsRaw != "" || sub.UtilizationPct > 0 || sub.CLISource != "" {
+				if sub.Window5hPct != nil || sub.DetectedCreditsRaw != "" || sub.CLISource != "" {
 					measured = append(measured, i)
 				}
 			}
