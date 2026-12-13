@@ -14,6 +14,7 @@ import (
 
 	"github.com/ArturInspector/unburn/desktop/gnome"
 	"github.com/ArturInspector/unburn/internal/server"
+	"github.com/ArturInspector/unburn/internal/ui"
 	"github.com/godbus/dbus/v5"
 	"github.com/godbus/dbus/v5/introspect"
 	"github.com/godbus/dbus/v5/prop"
@@ -59,6 +60,31 @@ func (s *sniItem) Scroll(delta int32, orientation string) *dbus.Error {
 
 type dbusMenu struct {
 	item *sniItem
+}
+
+func providerIconName(provider string) string {
+	switch strings.ToLower(strings.TrimSpace(provider)) {
+	case "antigravity":
+		return "unburn-antigravity"
+	case "claude", "anthropic":
+		return "unburn-claude"
+	case "openai", "codex", "chatgpt":
+		return "unburn-openai"
+	case "gemini", "google":
+		return "unburn-gemini"
+	case "higgsfield":
+		return "unburn-higgsfield"
+	case "runway":
+		return "unburn-runway"
+	case "kling":
+		return "unburn-kling"
+	case "midjourney":
+		return "unburn-midjourney"
+	case "suno":
+		return "unburn-suno"
+	default:
+		return "unburn"
+	}
 }
 
 func shortProviderTag(provider, name string) string {
@@ -149,7 +175,8 @@ func (m *dbusMenu) GetLayout(parentId int32, recursionDepth int32, propertyNames
 		children = append(children, dbus.MakeVariant(menuLayout{
 			ID: nextID,
 			Props: map[string]dbus.Variant{
-				"label": dbus.MakeVariant(fmt.Sprintf("%s  %s", name, status)),
+				"label":     dbus.MakeVariant(fmt.Sprintf("%s  %s", name, status)),
+				"icon-name": dbus.MakeVariant(providerIconName(sub.Provider)),
 			},
 		}))
 		nextID++
@@ -255,6 +282,24 @@ func ensureIconThemeDir() string {
 	if data, err := gnome.ExtensionFS.ReadFile("unburn@unburn.app/unburn-flame.svg"); err == nil {
 		_ = os.WriteFile(filepath.Join(dir, "unburn.svg"), data, 0o644)
 	}
+	if entries, err := ui.LogosFS.ReadDir("logos"); err == nil {
+		for _, e := range entries {
+			if e.IsDir() {
+				continue
+			}
+			raw, err := ui.LogosFS.ReadFile("logos/" + e.Name())
+			if err != nil {
+				continue
+			}
+			if strings.HasSuffix(e.Name(), ".svg") {
+				s := string(raw)
+				s = strings.ReplaceAll(s, `height="1em"`, `height="24"`)
+				s = strings.ReplaceAll(s, `width="1em"`, `width="24"`)
+				raw = []byte(s)
+			}
+			_ = os.WriteFile(filepath.Join(dir, "unburn-"+e.Name()), raw, 0o644)
+		}
+	}
 	return dir
 }
 
@@ -301,19 +346,23 @@ func Start(srv *server.Server, dashURL string, stop <-chan struct{}) {
 		menu := &dbusMenu{item: item}
 
 		iconDir := ensureIconThemeDir()
+		fallbackPixmap := flamePixmap()
+		if iconDir != "" {
+			fallbackPixmap = []px{}
+		}
 		propsSpec := map[string]map[string]*prop.Prop{
 			"org.kde.StatusNotifierItem": {
-				"Category":        {Value: "ApplicationStatus"},
-				"Id":              {Value: "unburn"},
-				"Title":           {Value: "UNBURN"},
-				"Status":          {Value: "Active"},
-				"IconName":        {Value: "unburn"},
-				"IconThemePath":   {Value: iconDir},
-				"IconPixmap":      {Value: flamePixmap()},
-				"ItemIsMenu":      {Value: true},
-				"Menu":            {Value: dbus.ObjectPath("/MenuBar")},
+				"Category":           {Value: "ApplicationStatus"},
+				"Id":                 {Value: "unburn"},
+				"Title":              {Value: "UNBURN"},
+				"Status":             {Value: "Active"},
+				"IconName":           {Value: "unburn"},
+				"IconThemePath":      {Value: iconDir},
+				"IconPixmap":         {Value: fallbackPixmap},
+				"ItemIsMenu":         {Value: true},
+				"Menu":               {Value: dbus.ObjectPath("/MenuBar")},
 				"XAyatanaLabel":      {Value: "UNBURN"},
-				"XAyatanaLabelGuide": {Value: "CLAUDE 100% USED"},
+				"XAyatanaLabelGuide": {Value: "100% used"},
 			},
 		}
 		p, err := prop.Export(conn, dbus.ObjectPath("/StatusNotifierItem"), propsSpec)
@@ -360,35 +409,45 @@ func Start(srv *server.Server, dashURL string, stop <-chan struct{}) {
 		watcher := conn.Object("org.kde.StatusNotifierWatcher", dbus.ObjectPath("/StatusNotifierWatcher"))
 		_ = watcher.Call("org.kde.StatusNotifierWatcher.RegisterStatusNotifierItem", 0, busName).Err
 
-		updateLabel := func() {
+		rotIdx := 0
+		tickCount := 0
+		updateIndicator := func() {
 			ov := srv.Overview()
+			icon := "unburn"
 			lbl := "UNBURN"
-			for _, sub := range ov.Subscriptions {
+			if len(ov.Subscriptions) > 0 {
+				sub := ov.Subscriptions[rotIdx%len(ov.Subscriptions)]
+				rotIdx++
+				icon = providerIconName(sub.Provider)
+				pct := sub.UtilizationPct
 				if sub.Window5hPct != nil {
-					tag := shortProviderTag(sub.Provider, sub.Name)
-					lbl = fmt.Sprintf("%s %d%% USED", tag, *sub.Window5hPct)
-					break
+					pct = *sub.Window5hPct
+				}
+				if icon == "unburn" {
+					lbl = fmt.Sprintf("%s %d%% used", shortProviderTag(sub.Provider, sub.Name), pct)
+				} else {
+					lbl = fmt.Sprintf("%d%% used", pct)
 				}
 			}
-			if lbl == "UNBURN" && len(ov.Subscriptions) > 0 {
-				sub := ov.Subscriptions[0]
-				tag := shortProviderTag(sub.Provider, sub.Name)
-				lbl = fmt.Sprintf("%s %d%% USED", tag, sub.UtilizationPct)
-			}
+			p.SetMust("org.kde.StatusNotifierItem", "IconName", icon)
+			_ = conn.Emit(dbus.ObjectPath("/StatusNotifierItem"), "org.kde.StatusNotifierItem.NewIcon")
 			p.SetMust("org.kde.StatusNotifierItem", "XAyatanaLabel", lbl)
-			_ = conn.Emit(dbus.ObjectPath("/StatusNotifierItem"), "org.kde.StatusNotifierItem.XAyatanaNewLabel", lbl, "CLAUDE 100% USED")
-			item.bumpMenu()
+			_ = conn.Emit(dbus.ObjectPath("/StatusNotifierItem"), "org.kde.StatusNotifierItem.XAyatanaNewLabel", lbl, "100% used")
+			if tickCount%5 == 0 {
+				item.bumpMenu()
+			}
+			tickCount++
 		}
-		updateLabel()
+		updateIndicator()
 
-		ticker := time.NewTicker(15 * time.Second)
+		ticker := time.NewTicker(4 * time.Second)
 		defer ticker.Stop()
 		for {
 			select {
 			case <-stop:
 				return
 			case <-ticker.C:
-				updateLabel()
+				updateIndicator()
 			}
 		}
 	}()
