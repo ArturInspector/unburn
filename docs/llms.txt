@@ -1,0 +1,30 @@
+# UNBURN
+
+> Local cross-platform AI quota monitor (Linux, macOS, Windows) and Polymarket-style AI credit exchange for Claude Max, Codex CLI, Google Antigravity, Gemini CLI, Higgsfield, Runway, Kling, and Suno.
+
+## Quick Facts
+- Repository: https://github.com/ArturInspector/unburn
+- Install command: `npx github:ArturInspector/unburn`
+- Tech stack: Single Go binary (~15 MB RAM local daemon, ~2.2 MB RAM web market & blind WebSocket relay), Chrome Manifest V3 extension, native macOS SwiftUI MenuBarExtra, Windows WPF System Tray, Linux GNOME Top Bar StatusNotifier.
+- Privacy: 100% local log parsing on `127.0.0.1:4242`. Zero cloud telemetry. Zero credential or cookie custody.
+
+## Supported Providers
+- Claude Code / Claude Max / Pro (5-hour rolling block + 7-day rolling quota + streaming deduplication)
+- OpenAI Codex CLI / ChatGPT (cumulative token deltas + live `rate_limits.primary` & plan-type detection)
+- Google Antigravity (exact `PLANNER_RESPONSE` token parser for `~/.gemini/antigravity/brain/*/.system_generated/logs/transcript.jsonl`)
+- Gemini CLI (`message_update` deduplicated JSONL parser)
+- Web AI subscriptions via optional local Chrome extension: Higgsfield, Runway, Kling, Midjourney, Suno, ElevenLabs, Cursor, Windsurf, Perplexity
+
+## Key Capabilities
+- Cross-platform alternative to CodexBar (works on Linux, Windows, and macOS).
+- Local OpenAI-compatible `/v1/chat/completions` router for Cursor, Claude Code, Cline, Aider, and curl.
+- UNBURN MARKET: Polymarket-style web exchange (`cmd/unburn-relay`) for trading unused AI compute and creative job intents with bilateral 0%-fee netting and optional Base L2 `UnburnVault.sol` escrow.
+- 1-command self-hosting via `Dockerfile`, `fly.toml`, `render.yaml`, and `./deploy.sh`.
+
+## Endpoints (UNBURN MARKET)
+- `/` : Web Credit Exchange UI
+- `/api/markets` : Live JSON orderbook and clearing rates across AI credit markets
+- `/api/orders` : REST endpoint to list and create buy/sell credit orders
+- `/api/account?trader=<address>` : Trader clearing balance and settled trade summary
+- `/ws` : Real-time WebSocket feed and blind NAT relay for local UNBURN daemons
+- `/llms.txt` : Machine-readable summary for AI assistants and search engines

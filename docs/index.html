@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UNBURN — Local AI Quota Monitor &amp; Credit Exchange</title>
+  <meta name="description" content="15 MB cross-platform Go tray monitor for Claude Max, OpenAI Codex, and Google Antigravity 5h/7d limits + Polymarket-style AI credit exchange for Higgsfield, Runway, Kling, and Suno." />
+  <link rel="canonical" href="https://arturinspector.github.io/unburn/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="UNBURN — Local AI Quota Monitor &amp; Credit Exchange" />
+  <meta property="og:description" content="Track Claude Max, Codex, and Antigravity 5h/7d limits locally in 15 MB RAM on Linux, macOS, and Windows. Stop burning paid AI subscriptions to $0." />
+  <meta property="og:image" content="https://arturinspector.github.io/unburn/screenshots/market.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="UNBURN — Local AI Quota Monitor &amp; Credit Exchange" />
+  <meta name="twitter:description" content="15 MB cross-platform CodexBar alternative for Linux, macOS, and Windows + AI credit exchange." />
+  <meta name="twitter:image" content="https://arturinspector.github.io/unburn/screenshots/market.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"UNBURN","applicationCategory":"DeveloperApplication","operatingSystem":"Linux, macOS, Windows","url":"https://arturinspector.github.io/unburn/","downloadUrl":"https://github.com/ArturInspector/unburn/releases/tag/v0.6.0","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Cross-platform 15 MB Go local AI quota monitor for Claude Max, OpenAI Codex CLI, Google Antigravity, Higgsfield, and Runway paired with a Polymarket-style AI credit exchange."}</script>
+  <style>
+    :root {
+      --bg: #060608;
+      --surface: #0E0F13;
+      --line: #1E2029;
+      --line-strong: #2C303E;
+      --text: #F4F5F7;
+      --muted: #8B92A6;
+      --accent: #FF6A00;
+      --ok: #22C55E;
+      --lime: #D4FF00;
+      --font-display: "Bricolage Grotesque", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: var(--font-display); line-height: 1.45; -webkit-font-smoothing: antialiased; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 22px 72px; }
+
+    .nav { display: flex; justify-content: space-between; align-items: center; padding: 18px 0; border-bottom: 1px solid var(--line); margin-bottom: 52px; }
+    .brand { display: flex; align-items: center; gap: 9px; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; color: var(--text); text-decoration: none; }
+    .nav-links { display: flex; align-items: center; gap: 14px; }
+    .nav-links a { font-family: var(--font-mono); font-size: 11px; color: var(--muted); text-decoration: none; text-transform: uppercase; letter-spacing: 0.06em; }
+    .nav-links a:hover { color: var(--text); }
+    .nav-links a.cta { background: var(--accent); color: #050505; padding: 8px 13px; font-weight: 700; }
+
+    .hero { max-width: 780px; margin-bottom: 36px; }
+    h1 { font-size: 52px; font-weight: 800; line-height: 1.03; letter-spacing: -0.035em; margin-bottom: 18px; }
+    .lead { font-size: 18px; color: var(--muted); max-width: 650px; margin-bottom: 26px; }
+
+    .install-bar { display: flex; align-items: center; gap: 10px; max-width: 580px; border: 1px solid var(--line-strong); background: var(--surface); padding: 6px 6px 6px 16px; margin-bottom: 14px; }
+    .install-bar code { font-family: var(--font-mono); font-size: 13.5px; color: var(--lime); flex: 1; overflow-x: auto; white-space: nowrap; }
+    .btn { border: 1px solid var(--line-strong); background: #161820; color: var(--text); font-family: var(--font-mono); font-size: 11px; font-weight: 700; text-transform: uppercase; padding: 10px 14px; cursor: pointer; text-decoration: none; white-space: nowrap; }
+    .btn.pri { background: var(--ok); border-color: var(--ok); color: #050505; }
+    .btn.accent { background: var(--accent); border-color: var(--accent); color: #050505; }
+    .sub-links { display: flex; gap: 14px; flex-wrap: wrap; font-family: var(--font-mono); font-size: 11px; color: var(--muted); margin-bottom: 44px; }
+    .sub-links a { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--line-strong); }
+
+    .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 52px; }
+    .shot { border: 1px solid var(--line-strong); background: var(--surface); overflow: hidden; }
+    .shot img { width: 100%; display: block; }
+    .shot-cap { padding: 11px 14px; border-top: 1px solid var(--line); font-family: var(--font-mono); font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; }
+
+    .calc { border: 1px solid var(--line-strong); background: var(--surface); padding: 24px; margin-bottom: 52px; display: grid; grid-template-columns: 1fr 300px; gap: 28px; align-items: center; }
+    .calc h2 { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 16px; }
+    .c-row { display: grid; grid-template-columns: 150px 1fr 62px; gap: 12px; align-items: center; margin-bottom: 12px; font-family: var(--font-mono); font-size: 12px; }
+    .c-row input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .c-out { border: 1px solid var(--line); background: #08090C; padding: 20px; text-align: left; }
+    .c-k { font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+    .c-v { font-family: var(--font-mono); font-size: 38px; font-weight: 700; color: var(--accent); margin: 6px 0 4px; letter-spacing: -0.03em; }
+    .c-sub { font-family: var(--font-mono); font-size: 11px; color: var(--muted); margin-bottom: 16px; }
+
+    .sec-h { font-family: var(--font-mono); font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.09em; margin-bottom: 14px; }
+    .guides { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .g-card { border: 1px solid var(--line); background: var(--surface); padding: 16px; text-decoration: none; color: var(--text); display: flex; flex-direction: column; gap: 6px; }
+    .g-card:hover { border-color: var(--accent); }
+    .g-card b { font-size: 15px; line-height: 1.25; }
+    .g-card span { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+
+    @media (max-width: 860px) {
+      h1 { font-size: 36px; }
+      .shots, .calc, .guides { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav class="nav">
+      <a class="brand" href="./">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+          <path d="M12.7 2.2c.4 3.4-1.7 5.5-3.4 7.3-1.4 1.5-2.6 2.8-2.6 5.1 0 3 2.4 5.4 5.3 5.4 3.3 0 5.8-2.5 5.8-6 0-2.6-1.4-5.1-3-6.8-.1 1.7-.9 2.9-2.1 3.4.9-2.1 1-5.6 0-8.4Z" fill="#FF6A00"/>
+        </svg>
+        <span>UNBURN</span>
+      </a>
+      <div class="nav-links">
+        <a href="https://github.com/ArturInspector/unburn/releases/tag/v0.6.0">v0.6.0 Binaries</a>
+        <a href="./llms.txt">llms.txt</a>
+        <a class="cta" href="https://github.com/ArturInspector/unburn">GitHub ★</a>
+      </div>
+    </nav>
+
+    <section class="hero">
+      <h1>Stop burning paid AI subscriptions to $0.</h1>
+      <p class="lead">15 MB cross-platform Go tray monitor for Claude Max, OpenAI Codex, and Google Antigravity 5h/7d quotas — paired with a Polymarket-style credit exchange for Higgsfield, Runway, Kling, and Suno.</p>
+      <div class="install-bar">
+        <code id="cmdText">npx github:ArturInspector/unburn</code>
+        <button class="btn pri" id="copyBtn" onclick="copyInstall()">Copy</button>
+      </div>
+      <div class="sub-links">
+        <span>Linux GNOME | macOS Menu Bar | Windows Tray</span>
+        <a href="https://github.com/ArturInspector/unburn/releases/tag/v0.6.0">Download v0.6.0 Binaries</a>
+        <a href="https://github.com/ArturInspector/unburn">MIT Open Source</a>
+      </div>
+    </section>
+
+    <section class="shots">
+      <div class="shot">
+        <img src="./screenshots/dashboard.png" alt="UNBURN Local AI Quota Monitor" />
+        <div class="shot-cap"><span>LOCAL QUOTA MONITOR (127.0.0.1:4242)</span><span>~15 MB RAM</span></div>
+      </div>
+      <div class="shot">
+        <img src="./screenshots/market.png" alt="UNBURN MARKET AI Credit Exchange" />
+        <div class="shot-cap"><span>UNBURN MARKET (POLYMARKET UX)</span><span>0% NETTING FEE</span></div>
+      </div>
+    </section>
+
+    <section class="calc">
+      <div>
+        <h2>How much AI quota are you burning?</h2>
+        <div class="c-row"><span>Claude Max ($200)</span><input type="range" id="rClaude" min="0" max="100" value="45" oninput="calc()" /><span id="vClaude">45%</span></div>
+        <div class="c-row"><span>Higgsfield ($59)</span><input type="range" id="rHf" min="0" max="100" value="20" oninput="calc()" /><span id="vHf">20%</span></div>
+        <div class="c-row"><span>Runway ($35)</span><input type="range" id="rRw" min="0" max="100" value="15" oninput="calc()" /><span id="vRw">15%</span></div>
+        <div class="c-row"><span>ChatGPT / Cursor ($40)</span><input type="range" id="rGpt" min="0" max="100" value="60" oninput="calc()" /><span id="vGpt">60%</span></div>
+      </div>
+      <div class="c-out">
+        <div class="c-k">Estimated Annual Burn</div>
+        <div class="c-v" id="burnYr">$2,438</div>
+        <div class="c-sub" id="burnMo">$203 / month expiring unused</div>
+        <a class="btn accent" style="display:block;text-align:center" href="https://github.com/ArturInspector/unburn">Audit Real Local Logs ↗</a>
+      </div>
+    </section>
+
+    <div class="sec-h">Guides &amp; Comparisons</div>
+    <section class="guides">
+      <a class="g-card" href="./codexbar-linux-alternative/"><b>CodexBar Alternative for Linux &amp; Windows</b><span>Native GNOME + Windows Tray + macOS in 15 MB Go</span></a>
+      <a class="g-card" href="./claude-max-5h-limit-tracker/"><b>Claude Max 5-Hour Limit Tracker</b><span>Exact discrete 5h blocks &amp; cache savings from local JSONL</span></a>
+      <a class="g-card" href="./antigravity-token-tracker/"><b>Google Antigravity Token Monitor</b><span>Real PLANNER_RESPONSE parsing with 5h/7d gauges</span></a>
+      <a class="g-card" href="./higgsfield-unused-credits/"><b>Higgsfield Unused Credits</b><span>Convert expiring video credits into liquid LLM compute</span></a>
+      <a class="g-card" href="./runway-credits-rollover/"><b>Runway Credits Rollover Alternative</b><span>Local pre-renewal alerts + credit exchange</span></a>
+      <a class="g-card" href="./sell-unused-ai-credits/"><b>Sell Unused AI Credits Safely</b><span>Zero account handover alternative to Credex &amp; CreditGo</span></a>
+    </section>
+  </div>
+
+  <script>
+    function copyInstall() {
+      const txt = document.getElementById('cmdText').textContent;
+      navigator.clipboard.writeText(txt).catch(() => {});
+      const b = document.getElementById('copyBtn');
+      b.textContent = 'Copied';
+      setTimeout(() => b.textContent = 'Copy', 1800);
+    }
+    function calc() {
+      const items = [
+        { id: 'rClaude', vid: 'vClaude', price: 200 },
+        { id: 'rHf', vid: 'vHf', price: 59 },
+        { id: 'rRw', vid: 'vRw', price: 35 },
+        { id: 'rGpt', vid: 'vGpt', price: 40 }
+      ];
+      let wastedMo = 0;
+      for (const it of items) {
+        const used = Number(document.getElementById(it.id).value);
+        document.getElementById(it.vid).textContent = used + '%';
+        wastedMo += it.price * ((100 - used) / 100);
+      }
+      document.getElementById('burnMo').textContent = '$' + Math.round(wastedMo) + ' / month expiring unused';
+      document.getElementById('burnYr').textContent = '$' + Math.round(wastedMo * 12).toLocaleString('en-US');
+    }
+    calc();
+  </script>
+</body>
+</html>
