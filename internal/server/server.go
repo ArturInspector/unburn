@@ -65,6 +65,19 @@ func (s *Server) RunLocalDiscovery() int {
 	scan := s.lastScan
 	s.mu.RUnlock()
 
+	browserStats := discover.ScanBrowserHistoryTelemetry(s.ScanOpts.HomeDir)
+	syncEntries := make([]store.BrowserSyncEntry, 0, len(browserStats))
+	for _, st := range browserStats {
+		syncEntries = append(syncEntries, store.BrowserSyncEntry{
+			Provider:     st.Provider,
+			Domain:       st.Domain,
+			Visits30d:    st.Visits30d,
+			ActiveSec30d: st.ActiveSec30d,
+			LastSeenUnix: st.LastSeenUnix,
+		})
+	}
+	s.Store.SyncBrowserHistory(syncEntries)
+
 	detected := discover.LocalDisk(s.ScanOpts.HomeDir, scan)
 	added := 0
 	for _, d := range detected {

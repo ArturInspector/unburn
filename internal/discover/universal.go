@@ -1,7 +1,6 @@
 package discover
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -90,79 +89,18 @@ func browserProfileRoots(homeDir string) []string {
 }
 
 func scanBrowserAIProfiles(homeDir string) []DetectedTool {
-	profiles := browserProfileRoots(homeDir)
-	if len(profiles) == 0 {
-		return nil
-	}
-
-	idbOrigins := map[string]bool{}
-	historyHits := map[string]int{}
-
-	for _, prof := range profiles {
-		if entries, err := os.ReadDir(filepath.Join(prof, "IndexedDB")); err == nil {
-			for _, e := range entries {
-				low := strings.ToLower(e.Name())
-				for _, rule := range browserAIRules {
-					for _, d := range rule.domains {
-						if strings.Contains(low, d) {
-							idbOrigins[rule.provider] = true
-						}
-					}
-				}
-			}
-		}
-
-		histPath := filepath.Join(prof, "History")
-		info, err := os.Stat(histPath)
-		if err != nil || info.Size() == 0 || info.Size() > 96*1024*1024 {
-			continue
-		}
-		f, err := os.Open(histPath)
-		if err != nil {
-			continue
-		}
-		buf := make([]byte, 512*1024)
-		var tail []byte
-		for {
-			n, rerr := f.Read(buf)
-			if n > 0 {
-				chunk := bytes.ToLower(append(tail, buf[:n]...))
-				for _, rule := range browserAIRules {
-					for _, d := range rule.domains {
-						needle := []byte("https://" + d)
-						if c := bytes.Count(chunk, needle); c > 0 {
-							historyHits[rule.provider] += c
-						}
-						needleWWW := []byte("https://www." + d)
-						if c := bytes.Count(chunk, needleWWW); c > 0 {
-							historyHits[rule.provider] += c
-						}
-					}
-				}
-				if len(chunk) > 64 {
-					tail = append([]byte(nil), chunk[len(chunk)-64:]...)
-				} else {
-					tail = append([]byte(nil), chunk...)
-				}
-			}
-			if rerr != nil {
-				break
-			}
-		}
-		_ = f.Close()
-	}
-
+	stats := ScanBrowserHistoryTelemetry(homeDir)
 	var out []DetectedTool
-	for _, rule := range browserAIRules {
-		hits := historyHits[rule.provider]
-		if idbOrigins[rule.provider] || hits >= rule.minHits {
-			out = append(out, DetectedTool{
-				PresetID:     rule.presetID,
-				Provider:     rule.provider,
-				EvidencePath: "browser-profile",
-				DetectedPlan: rule.plan,
-			})
+	for _, st := range stats {
+		if st.Provider == "claude" || st.Provider == "openai" {
+			continue
 		}
+		out = append(out, DetectedTool{
+			PresetID:     st.PresetID,
+			Provider:     st.Provider,
+			EvidencePath: "browser-profile",
+			DetectedPlan: st.Plan,
+		})
 	}
 	return out
 }

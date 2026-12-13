@@ -232,8 +232,10 @@ func (m *dbusMenu) GetLayout(parentId int32, recursionDepth int32, propertyNames
 			status = fmt.Sprintf("%d%% 5H USED | %d%% 7D", *sub.Window5hPct, sub.UtilizationPct)
 		} else if sub.DetectedCreditsRaw != "" {
 			status = strings.ToUpper(sub.DetectedCreditsRaw)
-		} else if sub.UtilizationPct >= 90 {
+		} else if sub.CLISource != "" && sub.UtilizationPct >= 90 {
 			status = fmt.Sprintf("%d%% LIMIT HIT", sub.UtilizationPct)
+		} else if sub.IdleDays != nil && *sub.IdleDays >= 7 {
+			status = fmt.Sprintf("%d%% USED | IDLE %dD", sub.UtilizationPct, *sub.IdleDays)
 		} else if sub.UtilizationPct == 0 && sub.DetectionSource == "browser" {
 			status = "SYNC CREDITS"
 		}

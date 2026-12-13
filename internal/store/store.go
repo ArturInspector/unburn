@@ -587,6 +587,59 @@ func (s *Store) RecordWebPing(in PingInput) (WebTelemetry, error) {
 	return cur, nil
 }
 
+type BrowserSyncEntry struct {
+	Provider     string
+	Domain       string
+	Visits30d    int
+	ActiveSec30d int64
+	LastSeenUnix int64
+}
+
+func (s *Store) SyncBrowserHistory(entries []BrowserSyncEntry) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.state.WebActivity == nil {
+		s.state.WebActivity = make(map[string]WebTelemetry)
+	}
+	activeProviders := map[string]bool{}
+	for _, e := range entries {
+		dom := cleanDomain(e.Domain)
+		if dom == "" {
+			continue
+		}
+		activeProviders[strings.ToLower(e.Provider)] = true
+		cur := s.state.WebActivity[dom]
+		cur.Domain = dom
+		if e.ActiveSec30d > cur.TotalActiveSec30d || cur.DetectedCredits == nil {
+			cur.TotalActiveSec30d = e.ActiveSec30d
+		}
+		if e.Visits30d > 0 {
+			cur.Sessions30d = e.Visits30d
+		}
+		if e.LastSeenUnix > cur.LastSeenUnix {
+			cur.LastSeenUnix = e.LastSeenUnix
+		}
+		s.state.WebActivity[dom] = cur
+	}
+	filtered := s.state.Subscriptions[:0]
+	for _, sub := range s.state.Subscriptions {
+		if sub.AutoDetected && sub.DetectionSource == "browser" && !activeProviders[strings.ToLower(sub.Provider)] {
+			hasCredits := false
+			for _, d := range sub.Domains {
+				if wt, ok := s.state.WebActivity[cleanDomain(d)]; ok && wt.DetectedCredits != nil {
+					hasCredits = true
+				}
+			}
+			if !hasCredits {
+				continue
+			}
+		}
+		filtered = append(filtered, sub)
+	}
+	s.state.Subscriptions = filtered
+	_ = s.saveLocked()
+}
+
 // Evaluate computes Subscription vs API verdicts, waste, and pre-renewal alerts.
 func (s *Store) Evaluate(scan scanner.Result, now time.Time) Evaluation {
 	if now.IsZero() {
@@ -717,12 +770,16 @@ func (s *Store) Evaluate(scan scanner.Result, now time.Time) Evaluation {
 			utilPct = pct
 			extracted = round2(sub.MonthlyUSD * (float64(pct) / 100.0))
 		} else {
-			webProxy := (float64(webSec) / 3600.0) * 2.5
+			ratePerHr := 2.5
+			if sub.Category == "video" || sub.Category == "image" {
+				ratePerHr = 4.0
+			}
+			webProxy := (float64(webSec) / 3600.0) * ratePerHr
 			extracted = round2(cliVal + webProxy)
 			if sub.MonthlyUSD > 0 {
 				utilPct = int(math.Round((extracted / sub.MonthlyUSD) * 100))
-				if utilPct > 100 {
-					utilPct = 100
+				if utilPct > 95 {
+					utilPct = 95
 				}
 			}
 		}
