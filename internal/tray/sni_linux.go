@@ -235,7 +235,7 @@ func (m *dbusMenu) GetLayout(parentId int32, recursionDepth int32, propertyNames
 		} else if sub.UtilizationPct >= 90 {
 			status = fmt.Sprintf("%d%% LIMIT HIT", sub.UtilizationPct)
 		} else if sub.UtilizationPct == 0 && sub.DetectionSource == "browser" {
-			status = "WEB PLAN | SYNC EXT"
+			status = "SYNC CREDITS"
 		}
 		rowProps := map[string]dbus.Variant{
 			"label": dbus.MakeVariant(fmt.Sprintf("%s  %s", name, status)),
@@ -483,8 +483,14 @@ func Start(srv *server.Server, dashURL string, stop <-chan struct{}) {
 			ov := srv.Overview()
 			icon := "unburn"
 			lbl := "UNBURN"
-			if len(ov.Subscriptions) > 0 {
-				sub := ov.Subscriptions[rotIdx%len(ov.Subscriptions)]
+			var measured []int
+			for i, sub := range ov.Subscriptions {
+				if sub.Window5hPct != nil || sub.DetectedCreditsRaw != "" || sub.UtilizationPct > 0 || sub.CLISource != "" {
+					measured = append(measured, i)
+				}
+			}
+			if len(measured) > 0 {
+				sub := ov.Subscriptions[measured[rotIdx%len(measured)]]
 				rotIdx++
 				icon = providerIconName(sub.Provider)
 				pct := sub.UtilizationPct
@@ -496,10 +502,6 @@ func Start(srv *server.Server, dashURL string, stop <-chan struct{}) {
 					readout = fmt.Sprintf("%d%% used", pct)
 				} else if sub.DetectedCreditsRaw != "" {
 					readout = strings.ToLower(sub.DetectedCreditsRaw)
-				} else if pct > 0 {
-					readout = fmt.Sprintf("%d%% used", pct)
-				} else if sub.DetectionSource == "browser" {
-					readout = "web"
 				} else {
 					readout = fmt.Sprintf("%d%% used", pct)
 				}
