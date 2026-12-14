@@ -121,6 +121,11 @@ var Presets = []Preset{
 		EstimatedWindowBudgetUSD: 5,
 	},
 	{
+		ID: "chatgpt-go", Name: "ChatGPT Go ($8)", Provider: "openai", Category: "chat",
+		MonthlyUSD: 8, CLISource: "codex", Domains: []string{"chatgpt.com"}, ManageURL: "https://chatgpt.com/#settings/Subscription",
+		EstimatedWindowBudgetUSD: 3,
+	},
+	{
 		ID: "chatgpt-free", Name: "Codex Free ($0)", Provider: "openai", Category: "chat",
 		MonthlyUSD: 0, CLISource: "codex", Domains: []string{"chatgpt.com"}, ManageURL: "https://chatgpt.com/#settings/Subscription",
 		EstimatedWindowBudgetUSD: 2,

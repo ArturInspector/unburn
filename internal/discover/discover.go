@@ -68,11 +68,16 @@ func LocalDisk(homeDir string, scan scanner.Result) []DetectedTool {
 				presetID = "claude-max-100"
 				plan = "Claude Max"
 			}
+		} else if scan.ScannedAtUnix == 0 {
+			presetID = ""
+			plan = ""
 		}
-		if p == "" {
-			p = "~/.claude/projects"
+		if presetID != "" {
+			if p == "" {
+				p = "~/.claude/projects"
+			}
+			add(presetID, "claude", p, plan)
 		}
-		add(presetID, "claude", p, plan)
 	}
 
 	// 2. OpenAI Codex CLI / ChatGPT Desktop
@@ -90,6 +95,9 @@ func LocalDisk(homeDir string, scan scanner.Result) []DetectedTool {
 				case "free":
 					presetID = "chatgpt-free"
 					plan = "Codex Free"
+				case "go":
+					presetID = "chatgpt-go"
+					plan = "ChatGPT Go"
 				case "pro":
 					presetID = "chatgpt-pro"
 					plan = "ChatGPT Pro"
@@ -101,11 +109,16 @@ func LocalDisk(homeDir string, scan scanner.Result) []DetectedTool {
 				presetID = "chatgpt-pro"
 				plan = "ChatGPT Pro"
 			}
+		} else if scan.ScannedAtUnix == 0 {
+			presetID = ""
+			plan = ""
 		}
-		if p == "" {
-			p = "~/.codex/sessions"
+		if presetID != "" {
+			if p == "" {
+				p = "~/.codex/sessions"
+			}
+			add(presetID, "openai", p, plan)
 		}
-		add(presetID, "openai", p, plan)
 	}
 
 	// 3. Google Gemini CLI / Antigravity

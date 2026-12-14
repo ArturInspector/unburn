@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -45,6 +47,42 @@ type OverviewPayload struct {
 	ExtensionLastPingAt int64                `json:"extension_last_ping_at,omitempty"`
 }
 
+func (s *Server) scanCachePath() string {
+	return filepath.Join(s.Store.DataDir(), "scan_cache.json")
+}
+
+func (s *Server) loadScanCache() {
+	raw, err := os.ReadFile(s.scanCachePath())
+	if err != nil {
+		return
+	}
+	var cached scanner.Result
+	if json.Unmarshal(raw, &cached) == nil && cached.ScannedAtUnix > 0 {
+		if cached.BySource == nil {
+			cached.BySource = map[string]scanner.SourceSummary{}
+		}
+		s.mu.Lock()
+		s.lastScan = cached
+		s.mu.Unlock()
+	}
+}
+
+func (s *Server) saveScanCache(res scanner.Result) {
+	if res.ScannedAtUnix == 0 {
+		return
+	}
+	b, err := json.Marshal(res)
+	if err != nil {
+		return
+	}
+	p := s.scanCachePath()
+	_ = os.MkdirAll(filepath.Dir(p), 0o755)
+	tmp := p + ".tmp"
+	if os.WriteFile(tmp, b, 0o600) == nil {
+		_ = os.Rename(tmp, p)
+	}
+}
+
 func New(st *store.Store, scanOpts scanner.Options) *Server {
 	sw, _ := swap.Open(st.DataDir())
 	srv := &Server{
@@ -54,7 +92,7 @@ func New(st *store.Store, scanOpts scanner.Options) *Server {
 		clients:  make(map[chan []byte]struct{}),
 		lastScan: scanner.Result{BySource: map[string]scanner.SourceSummary{}},
 	}
-	// Fast (<1ms) stat-based disk discovery at boot; full JSONL log scan runs asynchronously in StartScheduler
+	srv.loadScanCache()
 	srv.RunLocalDiscovery()
 	return srv
 }
@@ -129,6 +167,7 @@ func (s *Server) StartScheduler(stop <-chan struct{}) {
 			s.mu.Lock()
 			s.lastScan = res
 			s.mu.Unlock()
+			s.saveScanCache(res)
 			s.RunLocalDiscovery()
 			s.Store.CheckAutoBurnTriggers(res, time.Now())
 			s.broadcastOverview()

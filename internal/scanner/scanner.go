@@ -2,7 +2,9 @@ package scanner
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
+	"io"
 	"io/fs"
 	"math"
 	"os"
@@ -59,11 +61,15 @@ type DailyPoint struct {
 }
 
 type LiveQuota struct {
-	UsedPercent   float64 `json:"used_percent"`
-	WindowMinutes int     `json:"window_minutes,omitempty"`
-	ResetsAtUnix  int64   `json:"resets_at_unix,omitempty"`
-	PlanType      string  `json:"plan_type,omitempty"`
-	ObservedAt    int64   `json:"observed_at_unix,omitempty"`
+	UsedPercent            float64  `json:"used_percent"`
+	WindowMinutes          int      `json:"window_minutes,omitempty"`
+	ResetsAtUnix           int64    `json:"resets_at_unix,omitempty"`
+	SecondaryUsedPercent   *float64 `json:"secondary_used_percent,omitempty"`
+	SecondaryWindowMinutes int      `json:"secondary_window_minutes,omitempty"`
+	SecondaryResetsAtUnix  int64    `json:"secondary_resets_at_unix,omitempty"`
+	CreditsBalance         string   `json:"credits_balance,omitempty"`
+	PlanType               string   `json:"plan_type,omitempty"`
+	ObservedAt             int64    `json:"observed_at_unix,omitempty"`
 }
 
 type SourceSummary struct {
@@ -549,13 +555,25 @@ func parseCodexFile(path string, cutoff time.Time, ps *parseStats) {
 						resetsAt := asInt64(prim["resets_at"])
 						planType, _ := rl["plan_type"].(string)
 						if localLQ == nil || tsRL >= localLQ.ObservedAt {
-							localLQ = &LiveQuota{
+							lq := &LiveQuota{
 								UsedPercent:   usedPct,
 								WindowMinutes: winMin,
 								ResetsAtUnix:  resetsAt,
 								PlanType:      strings.ToLower(strings.TrimSpace(planType)),
 								ObservedAt:    tsRL,
 							}
+							if sec, ok := rl["secondary"].(map[string]any); ok && sec != nil {
+								sp := asFloat64(sec["used_percent"])
+								lq.SecondaryUsedPercent = &sp
+								lq.SecondaryWindowMinutes = int(asInt64(sec["window_minutes"]))
+								lq.SecondaryResetsAtUnix = asInt64(sec["resets_at"])
+							}
+							if cr, ok := rl["credits"].(map[string]any); ok && cr != nil {
+								if bal, ok := cr["balance"].(string); ok && strings.TrimSpace(bal) != "" && bal != "0" {
+									lq.CreditsBalance = strings.TrimSpace(bal)
+								}
+							}
+							localLQ = lq
 						}
 					}
 				}
@@ -746,10 +764,61 @@ func parseGeminiLegacyJSONFile(path string, cutoff time.Time, ps *parseStats) {
 
 // --- Shared helpers ---
 
-func newLineScanner(f *os.File) *bufio.Scanner {
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 64*1024), 4*1024*1024)
-	return sc
+type lineReader struct {
+	r    *bufio.Reader
+	text string
+	buf  bytes.Buffer
+}
+
+func (lr *lineReader) Scan() bool {
+	const maxLineBytes = 2 * 1024 * 1024
+	for {
+		lr.buf.Reset()
+		oversized := false
+		for {
+			chunk, err := lr.r.ReadSlice('\n')
+			if err == bufio.ErrBufferFull {
+				if !oversized {
+					if lr.buf.Len()+len(chunk) <= maxLineBytes {
+						lr.buf.Write(chunk)
+					} else {
+						oversized = true
+						lr.buf.Reset()
+					}
+				}
+				continue
+			}
+			if !oversized && len(chunk) > 0 {
+				if lr.buf.Len()+len(chunk) <= maxLineBytes {
+					lr.buf.Write(chunk)
+				} else {
+					oversized = true
+					lr.buf.Reset()
+				}
+			}
+			if err == nil {
+				if oversized {
+					break
+				}
+				lr.text = lr.buf.String()
+				return true
+			}
+			if err == io.EOF {
+				if !oversized && lr.buf.Len() > 0 {
+					lr.text = lr.buf.String()
+					return true
+				}
+				return false
+			}
+			return false
+		}
+	}
+}
+
+func (lr *lineReader) Text() string { return lr.text }
+
+func newLineScanner(f *os.File) *lineReader {
+	return &lineReader{r: bufio.NewReaderSize(f, 256*1024)}
 }
 
 func addRec(w *WindowStats, r usageRecord) {

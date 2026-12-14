@@ -3,6 +3,7 @@ package scanner
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -146,5 +147,28 @@ func TestAntigravityTranscriptPlannerResponseParsing(t *testing.T) {
 	}
 	if ag.Window5h.CostUSD <= 0 || ag.Window7d.CostUSD <= ag.Window5h.CostUSD {
 		t.Fatalf("unexpected antigravity cost: 5h=%.4f 7d=%.4f", ag.Window5h.CostUSD, ag.Window7d.CostUSD)
+	}
+}
+
+func TestCodexParserSurvivesOversizedLineAndReadsGoPlan(t *testing.T) {
+	home := t.TempDir()
+	now := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
+	dir := filepath.Join(home, ".codex", "sessions", "2026", "12", "14")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	hugeLine := `{"type":"response_item","payload":"` + strings.Repeat("A", 5*1024*1024) + `"}`
+	rlLine := `{"timestamp":"` + now.Add(-10*time.Minute).Format(time.RFC3339) + `","type":"event_msg","payload":{"type":"token_count","rate_limits":{"plan_type":"go","primary":{"used_percent":11.0,"window_minutes":43200,"resets_at":1799738400}}}}`
+	fp := filepath.Join(dir, "rollout-huge.jsonl")
+	if err := os.WriteFile(fp, []byte(hugeLine+"\n"+rlLine+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	res := ScanLocalLogs(Options{HomeDir: home, Now: now})
+	cx := res.BySource["codex"]
+	if cx.LiveQuota == nil {
+		t.Fatalf("expected LiveQuota after 5MB oversized line, got nil")
+	}
+	if cx.LiveQuota.PlanType != "go" || cx.LiveQuota.UsedPercent != 11.0 {
+		t.Fatalf("expected go/11%%, got %s/%.1f%%", cx.LiveQuota.PlanType, cx.LiveQuota.UsedPercent)
 	}
 }
